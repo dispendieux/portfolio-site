@@ -1,0 +1,4 @@
+Contact: https://github.com/dispendieux
+Expires: 2027-12-31T23:00:00.000Z
+Preferred-Languages: fr, en
+Policy: https://github.com/dispendieux/portfolio-site/blob/main/SECURITY.md

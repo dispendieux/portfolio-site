@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * *" # reconstruit chaque jour : panneau de posture à jour, nouvelles CVE détectées
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    uses: dispendieux/secure-pipeline/.github/workflows/devsecops.yml@8f1e8acaf6df96016b07f9fd1dc43873440df741
+    with:
+      pipeline-ref: 8f1e8acaf6df96016b07f9fd1dc43873440df741
+    permissions:
+      contents: read
+      security-events: write
+
+  build:
+    name: Build du site
+    needs: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construire l'image
+        run: docker build --pull -t portfolio-site:ci .
+      - name: Vérifier la sécurité du conteneur en fonctionnement
+        run: |
+          docker run -d --name site --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -p 127.0.0.1:8080:8080 portfolio-site:ci
+          for _ in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+          h=$(curl -fsSI http://127.0.0.1:8080/)
+          echo "$h"
+          echo "$h" | grep -qi "content-security-policy: default-src 'none'.*script-src 'none'"
+          echo "$h" | grep -qi '^x-content-type-options: nosniff'
+          echo "$h" | grep -qi '^x-frame-options: DENY'
+          ! echo "$h" | grep -qi '^server:'
+          [ "$(docker exec site id -u)" != "0" ]
+          ! curl -fsS http://127.0.0.1:8080/ | grep -qi '<script'
+          curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/nexiste-pas | grep -q 404
+          echo "✔ en-têtes, utilisateur non root, zéro script, 404"

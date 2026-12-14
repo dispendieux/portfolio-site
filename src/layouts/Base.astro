@@ -1,0 +1,51 @@
+---
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/700.css";
+import "@fontsource/space-grotesk/500.css";
+import "@fontsource/space-grotesk/700.css";
+import "../styles/global.css";
+
+interface Props { title?: string; description?: string }
+const { title = "Yusei — DevSecOps & Blue Team", description = "Portfolio de Yusei : DevSecOps, Blue Team et homelab. Du commit au SOC." } = Astro.props;
+const path = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
+    <div class="fx-grid" aria-hidden="true"></div>
+    <div class="fx-scan" aria-hidden="true"></div>
+    <header class="top">
+      <a class="brand" href="/" aria-label="Accueil">
+        <span class="prompt">yusei@soc</span><span class="dim">:~$</span><span class="caret" aria-hidden="true"></span>
+      </a>
+      <nav aria-label="Navigation principale">
+        <a href="/#projets" aria-current={path.startsWith("/projets") ? "page" : undefined}>projets</a>
+        <a href="/#posture">posture</a>
+        <a href="/#whoami">whoami</a>
+        <a href="https://github.com/dispendieux" rel="noopener noreferrer">github ↗</a>
+      </nav>
+    </header>
+    <main id="contenu">
+      <slot />
+    </main>
+    <footer class="foot">
+      <p>
+        <span class="ok">●</span> Ce site n'exécute aucun JavaScript : sa politique de sécurité (CSP) interdit tout script.
+        Il n'est déployé que si tous les contrôles de <a href="https://github.com/dispendieux/secure-pipeline">secure-pipeline</a> passent.
+      </p>
+      <p class="dim">© {new Date().getFullYear()} Yusei · <a href="https://github.com/dispendieux/portfolio-site">code source</a> · <a href="/.well-known/security.txt">security.txt</a></p>
+    </footer>
+  </body>
+</html>
