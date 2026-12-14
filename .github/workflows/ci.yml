@@ -49,8 +49,8 @@ jobs:
           echo "$h" | grep -qi "content-security-policy: default-src 'none'.*script-src 'none'"
           echo "$h" | grep -qi '^x-content-type-options: nosniff'
           echo "$h" | grep -qi '^x-frame-options: DENY'
-          ! echo "$h" | grep -qi '^server:'
+          if echo "$h" | grep -qi '^server:'; then echo "::error::en-tête Server présent"; exit 1; fi
           [ "$(docker exec site id -u)" != "0" ]
-          ! curl -fsS http://127.0.0.1:8080/ | grep -qi '<script'
+          if curl -fsS http://127.0.0.1:8080/ | grep -qi '<script'; then echo "::error::balise script trouvée"; exit 1; fi
           curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/nexiste-pas | grep -q 404
           echo "✔ en-têtes, utilisateur non root, zéro script, 404"
