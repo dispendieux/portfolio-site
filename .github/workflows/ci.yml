@@ -53,7 +53,9 @@ jobs:
           [ "$(docker exec site id -u)" != "0" ]
           if curl -fsS http://127.0.0.1:8080/ | grep -qi '<script'; then echo "::error::balise script trouvée"; exit 1; fi
           curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/nexiste-pas | grep -q 404
-          echo "✔ en-têtes, utilisateur non root, zéro script, 404"
+          curl -sI http://127.0.0.1:8080/nexiste-pas | grep -qi "content-security-policy: default-src 'none'" \
+            || { echo "::error::la page 404 perd ses en-têtes de sécurité"; exit 1; }
+          echo "✔ en-têtes (aussi sur la 404), utilisateur non root, zéro script"
       - name: Sauvegarder l'image testée (c'est exactement celle-ci qui sera publiée)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: docker save portfolio-site:ci -o image.tar

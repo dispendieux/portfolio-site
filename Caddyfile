@@ -4,11 +4,7 @@
 	persist_config off
 }
 
-:8080 {
-	root * /srv
-	encode zstd gzip
-	file_server
-
+(security_headers) {
 	header {
 		# Zéro JavaScript : aucun script autorisé, aucun style inline.
 		Content-Security-Policy "default-src 'none'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -19,13 +15,24 @@
 		Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "require-corp"
 		-Server
 	}
+}
+
+# Caddy remet les en-têtes à zéro sur les pages d'erreur : on les réapplique (trouvé par OWASP ZAP).
+:8080 {
+	root * /srv
+	encode zstd gzip
+	file_server
+
+	import security_headers
 
 	@assets path /_assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 
 	handle_errors {
+		import security_headers
 		rewrite * /404.html
 		file_server
 	}
