@@ -218,3 +218,4 @@ nav a.lang { color: var(--bg); background: var(--green); padding: 0 8px; border-
 nav a.lang:hover { color: var(--bg); text-decoration: none; box-shadow: 0 0 16px rgba(0, 255, 156, .45); }
 .tile.warn b { color: var(--amber); text-shadow: none; }
 .tile.cis b { white-space: nowrap; font-size: clamp(1.3rem, 2.6vw, 1.8rem); }
+.tile small { color: var(--dim); font-size: .72rem; line-height: 1.4; opacity: .85; }
