@@ -54,3 +54,144 @@ jobs:
           if curl -fsS http://127.0.0.1:8080/ | grep -qi '<script'; then echo "::error::balise script trouvée"; exit 1; fi
           curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/nexiste-pas | grep -q 404
           echo "✔ en-têtes, utilisateur non root, zéro script, 404"
+      - name: Sauvegarder l'image testée (c'est exactement celle-ci qui sera publiée)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: docker save portfolio-site:ci -o image.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1
+
+  publish:
+    name: Publier l'image (signée + SBOM)
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write   # pousser l'image sur ghcr.io
+      id-token: write   # signature sans clé (Sigstore) liée à ce workflow
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      PIPELINE_DIR: .secure-pipeline
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dispendieux/secure-pipeline
+          ref: 8f1e8acaf6df96016b07f9fd1dc43873440df741
+          path: .secure-pipeline
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+      - name: Pousser l'image
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker load -i image.tar
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag portfolio-site:ci "$IMAGE:$GITHUB_SHA"
+          docker push -q "$IMAGE:$GITHUB_SHA"
+          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          echo "digest=${ref#*@}" >> "$GITHUB_OUTPUT"
+          echo "Image publiée : $ref" >> "$GITHUB_STEP_SUMMARY"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Signer l'image
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - name: Générer et signer le SBOM (liste de tout ce que contient l'image)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          "$PIPELINE_DIR"/scripts/install-tools.sh trivy
+          .bin/trivy image --quiet --format cyclonedx --output sbom.cdx.json "$IMAGE@$DIGEST"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$IMAGE@$DIGEST"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom.cdx.json
+
+  deploy:
+    name: Déployer sur le VPS
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: read
+      packages: read    # le VPS tire l'image avec ce jeton, qui expire à la fin du job
+    outputs:
+      deployed: ${{ steps.go.outputs.deployed }}
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Déployer (la clé ne permet QUE de lancer deploy-site sur le serveur)
+        id: go
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ]; then
+            echo "::notice::Secrets de déploiement absents : déploiement ignoré."
+            echo "deployed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          printf '%s' "$GH_TOKEN" | ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            deploy@"$VPS_HOST" "$DIGEST"
+          rm -f "$RUNNER_TEMP/key"
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+      - name: Vérifier le site en ligne
+        if: steps.go.outputs.deployed == 'true'
+        run: |
+          h=$(curl -fsSI "http://$VPS_HOST/")
+          echo "$h" | grep -qi "content-security-policy: default-src 'none'" || { echo "::error::CSP absente en production"; exit 1; }
+          echo "✔ site en ligne avec sa politique de sécurité"
+
+  dast:
+    name: Attaquer le site en ligne (OWASP ZAP)
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan ZAP (baseline, passif et sans danger pour le site)
+        run: |
+          mkdir -p zap && cp .zap/rules.tsv zap/ && chmod 777 zap
+          docker run --rm -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t "http://$VPS_HOST/" -c rules.tsv -I -r zap-report.html -J zap-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-report
+          path: zap/zap-report.*

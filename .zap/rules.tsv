@@ -1,0 +1,9 @@
+# Règles ZAP : FAIL = bloque la CI, WARN = signalé seulement. Format : id<TAB>action<TAB>commentaire
+10020	FAIL	Anti-clickjacking (X-Frame-Options / frame-ancestors)
+10021	FAIL	X-Content-Type-Options absent
+10038	FAIL	Content-Security-Policy absente
+10055	FAIL	CSP trop permissive
+10036	FAIL	En-tête Server qui révèle la version
+10037	FAIL	X-Powered-By qui révèle la techno
+10096	WARN	Horodatage divulgué
+10035	WARN	HSTS (sans effet tant que le site est en HTTP)
