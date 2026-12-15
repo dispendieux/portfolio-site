@@ -108,6 +108,7 @@ const en: Record<string, Text> = {
     timeline: [
       { t: "05:11", e: "Agent connected, SCA audit launched right away" },
       { t: "Result", e: "100 passed (19008), 99 failed (19007), 8 not applicable (19009)" },
+      { t: "23:43", e: "After the cis role: 131 passed, 68 failed, 8 not applicable, i.e. 65% (+15 points)" },
       { t: "Already compliant", e: "Root forbidden over SSH, no empty password, SSH ciphers and MACs, active nftables firewall, no unneeded service" },
     ],
     investigation: [
@@ -137,7 +138,7 @@ const en: Record<string, Text> = {
       "Done: AIDE integrity baseline and daily check (dailyaidecheck)",
       "Done: sudo logged to /var/log/sudo.log, su restricted to an empty group, MaxStartups, DisableForwarding, banners without system information, cron at 700, /dev/shm noexec",
       "Done: accepted risks documented in docs/cis-risques-acceptes.md in the infra-vps repository",
-      "Left: apply on the server and rerun the audit to show the before / after",
+      "Applied on the server (0 failures) and audit rerun: 50% → 65%. The 68 remaining failures are mostly the accepted, documented risks",
     ],
     lesson:
       "A compliance score is read line by line. Blindly fixing to push the number up can break a server; ignoring the number misses real holes. The right answer: triage, accept in writing, fix the rest.",

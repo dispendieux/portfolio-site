@@ -134,6 +134,7 @@ export const reports: Report[] = [
     timeline: [
       { t: "05:11", e: "Connexion de l'agent, audit SCA lancé dans la foulée" },
       { t: "Résultat", e: "100 réussis (19008), 99 échoués (19007), 8 non applicables (19009)" },
+      { t: "23:43", e: "Après le rôle cis : 131 réussis, 68 échoués, 8 non applicables, soit 65 % (+15 points)" },
       { t: "Déjà conforme", e: "Root interdit en SSH, pas de mot de passe vide, ciphers et MACs SSH, pare-feu nftables actif, aucun service inutile" },
     ],
     investigation: [
@@ -163,7 +164,7 @@ export const reports: Report[] = [
       "Fait : base d'intégrité AIDE et contrôle quotidien (dailyaidecheck)",
       "Fait : sudo journalisé dans /var/log/sudo.log, su réservé à un groupe vide, MaxStartups, DisableForwarding, bannières sans information système, cron en 700, /dev/shm en noexec",
       "Fait : risques acceptés documentés dans docs/cis-risques-acceptes.md du dépôt infra-vps",
-      "Reste : appliquer sur le serveur et relancer l'audit pour afficher l'avant / après",
+      "Appliqué sur le serveur (0 échec) et audit relancé : 50 % → 65 %. Les 68 échecs restants sont surtout les risques acceptés et documentés",
     ],
     lesson:
       "Un score de conformité se lit ligne par ligne. Corriger aveuglément pour faire monter le chiffre peut casser un serveur ; ignorer le chiffre fait passer à côté de vrais trous. La bonne réponse : trier, accepter par écrit, corriger le reste.",

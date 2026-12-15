@@ -127,8 +127,8 @@ export const tactics: Tactic[] = [
       {
         id: "T1070.002",
         name: "Clear Linux or Mac System Logs",
-        status: "prevu",
-        how: { fr: "Règles d'audit sur /var/log ajoutées au durcissement CIS ; à tester", en: "Audit rules on /var/log added with the CIS hardening; to be tested" },
+        status: "partiel",
+        how: { fr: "Règle d'audit log_tamper en production (suppression ou troncature dans /var/log par une session humaine) ; à rejouer", en: "log_tamper audit rule in production (deletion or truncation in /var/log by a human session); to be replayed" },
       },
     ],
   },

@@ -23,6 +23,6 @@ export async function getThreats(): Promise<Threats | null> {
 // Audit CIS Debian 13 (module SCA de Wazuh) : avant et après le rôle « cis » d'infra-vps.
 export const cis = {
   before: { date: "2026-12-15", pass: 100, fail: 99, na: 8 },
-  after: null as null | { date: string; pass: number; fail: number; na: number },
+  after: { date: "2026-12-15", pass: 131, fail: 68, na: 8 } as null | { date: string; pass: number; fail: number; na: number },
 };
 export const cisScore = (r: { pass: number; fail: number }) => Math.round((100 * r.pass) / (r.pass + r.fail));
