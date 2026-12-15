@@ -133,13 +133,28 @@ export const projects: Project[] = [
   {
     slug: "homelab-soc",
     name: "homelab-soc",
-    tagline: "Cluster Proxmox et SOC Wazuh : détection et scénarios MITRE ATT&CK rejoués.",
+    tagline: "Un mini-SOC sur un vieux portable : Proxmox, réseaux segmentés, SIEM Wazuh, et bientôt des attaques rejouées.",
     status: "wip",
-    repo: "https://github.com/dispendieux/homelab-soc",
-    tags: ["Proxmox", "Wazuh", "MITRE ATT&CK"],
-    context: "Le côté Blue Team : collecter, détecter, et vérifier que la détection fonctionne vraiment.",
-    built: ["En préparation"],
-    decisions: [],
-    proof: [],
+    tags: ["Proxmox VE", "Wazuh", "Segmentation", "Uptime Kuma", "MITRE ATT&CK"],
+    context:
+      "Un analyste SOC passe ses journées à lire des alertes, enquêter et rédiger. La meilleure preuve que je sais le faire, c'est de l'avoir déjà fait : construire l'infrastructure, l'attaquer, détecter et documenter.",
+    built: [
+      "Un ThinkPad transformé en hyperviseur Proxmox VE 9.3, installé sans clé USB (démarrage réseau depuis le disque Windows)",
+      "Deux réseaux internes isolés : « SOC / Services » et « Victimes », routés et NATés par l'hôte",
+      "Pare-feu Proxmox en liste blanche : une victime ne peut parler qu'à l'attaquant et au SIEM",
+      "Wazuh 4.14 tout-en-un (indexer, manager, dashboard), dimensionné pour 6 Go de RAM",
+      "Un conteneur LXC non privilégié avec Docker et Uptime Kuma pour superviser le lab",
+      "À venir : victimes Windows (Sysmon) et DVWA, sept scénarios ATT&CK, accès distant via mon VPN",
+    ],
+    decisions: [
+      { choice: "Router plutôt que ponter", why: "En Wi-Fi, une seule adresse MAC est acceptée : l'hôte devient routeur, comme une box à la maison." },
+      { choice: "Séparer SOC et victimes", why: "Comme en entreprise : une victime compromise ne doit jamais pouvoir atteindre le SIEM." },
+      { choice: "Versions fixées, jamais latest", why: "« latest » pointait vers une version abandonnée : savoir exactement ce qui tourne, c'est la base." },
+    ],
+    proof: [
+      "Sept incidents rencontrés et documentés : symptôme, hypothèse, vérification, correction, leçon",
+      "Un mot de passe vu sur une capture d'écran : considéré compromis et changé aussitôt",
+      "Scénarios prévus : scan réseau (T1046), force brute SSH et SMB (T1110), web shell (T1505.003), PowerShell encodé (T1059.001), compte admin créé (T1136.001)",
+    ],
   },
 ];
