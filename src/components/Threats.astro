@@ -18,8 +18,8 @@ const after = cis.after ? cisScore(cis.after) : null;
         <div class="tile"><b>{t.ssh.attempts}</b><span>{L.attempts}</span></div>
         <div class="tile"><b>{t.fail2ban.bans_24h}</b><span>{L.bans}</span></div>
         <div class="tile"><b>{t.web.probes}</b><span>{L.probes}</span></div>
-        <div class={`tile ${t.ssh.unexpected_logins === 0 ? "good" : "warn"}`}><b>{t.ssh.unexpected_logins}</b><span>{t.ssh.unexpected_logins > 1 ? L.intrs : L.intr}</span></div>
-        <div class="tile cis"><b>{before} %{after !== null && <> → <span class="ok">{after} %</span></>}</b><span>{L.cis}{after === null && <> · <i>{L.pending}</i></>}</span></div>
+        <div class={`tile ${t.ssh.unexpected_logins === 0 ? "good" : "warn"}`}><b>{t.ssh.unexpected_logins}</b><span>{t.ssh.unexpected_logins > 1 ? L.intrs : L.intr}{t.ssh.unexpected_logins > 0 && <> · <a href={lang === "en" ? "/en/reports/ir-004-connexions-root/" : "/rapports/ir-004-connexions-root/"}>{lang === "en" ? "analysed" : "analysées"}</a></>}</span></div>
+        <div class="tile cis"><b>{before}&nbsp;%{after !== null && <> → <span class="ok">{after}&nbsp;%</span></>}</b><span>{L.cis}{after === null && <> · <i>{L.pending}</i></>}</span></div>
       </div>
       <footer>
         {t.ssh.top_usernames.length > 0 && <>{L.users} : {t.ssh.top_usernames.map((u) => <code>{u}</code>)} · </>}

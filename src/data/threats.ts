@@ -25,4 +25,4 @@ export const cis = {
   before: { date: "2026-12-15", pass: 100, fail: 99, na: 8 },
   after: { date: "2026-12-15", pass: 131, fail: 68, na: 8 } as null | { date: string; pass: number; fail: number; na: number },
 };
-export const cisScore = (r: { pass: number; fail: number }) => Math.round((100 * r.pass) / (r.pass + r.fail));
+export const cisScore = (r: { pass: number; fail: number }) => Math.floor((100 * r.pass) / (r.pass + r.fail)) // arrondi comme Wazuh;
