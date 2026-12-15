@@ -1,0 +1,175 @@
+// Couverture MITRE ATT&CK du SOC : uniquement ce qui est prouvé, avec la preuve.
+// vert = détecté et vérifié ; orange = règle en place, pas encore rejouée ;
+// cyan = bloqué en amont (prévention) ; gris = pas encore couvert (prévu).
+
+export type Status = "teste" | "partiel" | "bloque" | "prevu";
+export type Lang = "fr" | "en";
+type T = { fr: string; en: string };
+
+export type Technique = {
+  id: string;
+  name: string;
+  status: Status;
+  how: T;
+  href?: string;
+};
+
+export type Tactic = { id: string; name: T; techniques: Technique[] };
+
+export const statusLabel: Record<Status, T> = {
+  teste: { fr: "détecté et vérifié", en: "detected and verified" },
+  partiel: { fr: "règle en place, à rejouer", en: "rule in place, to be replayed" },
+  bloque: { fr: "bloqué en amont", en: "blocked upstream" },
+  prevu: { fr: "prévu", en: "planned" },
+};
+
+export const tactics: Tactic[] = [
+  {
+    id: "TA0043",
+    name: { fr: "Reconnaissance", en: "Reconnaissance" },
+    techniques: [
+      {
+        id: "T1595",
+        name: "Active Scanning",
+        status: "teste",
+        how: { fr: "Wazuh 5740 / 5762 : connexions SSH ouvertes puis coupées, vues en production (IR-002)", en: "Wazuh 5740 / 5762: SSH connections opened then dropped, seen in production (IR-002)" },
+        href: "/rapports/ir-002-bots-ssh/",
+      },
+    ],
+  },
+  {
+    id: "TA0001",
+    name: { fr: "Accès initial", en: "Initial Access" },
+    techniques: [
+      {
+        id: "T1078",
+        name: "Valid Accounts",
+        status: "partiel",
+        how: { fr: "Chaque connexion réussie remonte (5715) et AllowUsers limite les comptes ; règle dédiée « compte inattendu » à écrire", en: "Every successful login is reported (5715) and AllowUsers restricts accounts; a dedicated 'unexpected account' rule is still to write" },
+      },
+      {
+        id: "T1190",
+        name: "Exploit Public-Facing Application",
+        status: "bloque",
+        how: { fr: "Site statique sans JavaScript, CSP stricte, attaqué par OWASP ZAP à chaque déploiement ; journaux Caddy collectés", en: "Static site with no JavaScript, strict CSP, attacked by OWASP ZAP on every deploy; Caddy logs collected" },
+        href: "/projets/portfolio-site/",
+      },
+      {
+        id: "T1195.002",
+        name: "Compromise Software Supply Chain",
+        status: "bloque",
+        how: { fr: "Actions épinglées par SHA, binaires vérifiés par signature, image signée vérifiée par le serveur avant déploiement", en: "Actions pinned by SHA, binaries verified by signature, signed image verified by the server before deploying" },
+        href: "/projets/secure-pipeline/",
+      },
+    ],
+  },
+  {
+    id: "TA0002",
+    name: { fr: "Exécution", en: "Execution" },
+    techniques: [
+      {
+        id: "T1059.001",
+        name: "PowerShell",
+        status: "prevu",
+        how: { fr: "Scénario homelab : PowerShell encodé sur une victime Windows avec Sysmon", en: "Homelab scenario: encoded PowerShell on a Windows victim with Sysmon" },
+        href: "/projets/homelab-soc/",
+      },
+    ],
+  },
+  {
+    id: "TA0003",
+    name: { fr: "Persistance", en: "Persistence" },
+    techniques: [
+      {
+        id: "T1136.001",
+        name: "Create Account: Local Account",
+        status: "partiel",
+        how: { fr: "Règles natives Wazuh sur l'ajout d'utilisateur ; scénario S7 du homelab pour la rejouer", en: "Native Wazuh rules on user creation; homelab scenario S7 to replay it" },
+      },
+      {
+        id: "T1098.004",
+        name: "SSH Authorized Keys",
+        status: "prevu",
+        how: { fr: "Surveillance d'intégrité (FIM) des fichiers authorized_keys à ajouter", en: "File integrity monitoring (FIM) of authorized_keys files to add" },
+      },
+      {
+        id: "T1505.003",
+        name: "Web Shell",
+        status: "prevu",
+        how: { fr: "Scénario homelab sur la victime DVWA", en: "Homelab scenario on the DVWA victim" },
+        href: "/projets/homelab-soc/",
+      },
+    ],
+  },
+  {
+    id: "TA0004",
+    name: { fr: "Élévation de privilèges", en: "Privilege Escalation" },
+    techniques: [
+      {
+        id: "T1548.003",
+        name: "Sudo and Sudo Caching",
+        status: "teste",
+        how: { fr: "Chaque sudo vers root remonte (5402), premier sudo d'un compte signalé (5403) ; vu et expliqué dans IR-001", en: "Every sudo to root is reported (5402), first sudo of an account flagged (5403); seen and explained in IR-001" },
+        href: "/rapports/ir-001-mode-promiscuite/",
+      },
+    ],
+  },
+  {
+    id: "TA0005",
+    name: { fr: "Évasion des défenses", en: "Defense Evasion" },
+    techniques: [
+      {
+        id: "T1562.001",
+        name: "Impair Defenses: Disable Tools",
+        status: "partiel",
+        how: { fr: "Arrêt de l'agent signalé (506), vu pendant l'installation ; à rejouer comme une attaque", en: "Agent stop reported (506), seen during install; to be replayed as an attack" },
+      },
+      {
+        id: "T1070.002",
+        name: "Clear Linux or Mac System Logs",
+        status: "prevu",
+        how: { fr: "Règles d'audit sur /var/log ajoutées au durcissement CIS ; à tester", en: "Audit rules on /var/log added with the CIS hardening; to be tested" },
+      },
+    ],
+  },
+  {
+    id: "TA0006",
+    name: { fr: "Accès aux identifiants", en: "Credential Access" },
+    techniques: [
+      {
+        id: "T1110.001",
+        name: "Password Guessing",
+        status: "teste",
+        how: { fr: "Wazuh 5710 / 5718 en production (IR-002) ; bannissement fail2ban prouvé à chaque CI d'infra-vps", en: "Wazuh 5710 / 5718 in production (IR-002); fail2ban ban proven on every infra-vps CI run" },
+        href: "/rapports/ir-002-bots-ssh/",
+      },
+      {
+        id: "T1552.001",
+        name: "Credentials In Files",
+        status: "bloque",
+        how: { fr: "Gitleaks bloque tout secret avant le merge ; push protection GitHub activée", en: "Gitleaks blocks any secret before merge; GitHub push protection enabled" },
+        href: "/projets/vuln-lab/",
+      },
+      {
+        id: "T1040",
+        name: "Network Sniffing",
+        status: "teste",
+        how: { fr: "Règle 80710 conservée en niveau 10, faux positifs Docker réglés par ma règle 100100, vérifiée en conditions réelles (IR-001)", en: "Rule 80710 kept at level 10, Docker false positives tuned by my rule 100100, verified live (IR-001)" },
+        href: "/rapports/ir-001-mode-promiscuite/",
+      },
+    ],
+  },
+  {
+    id: "TA0007",
+    name: { fr: "Découverte", en: "Discovery" },
+    techniques: [
+      {
+        id: "T1046",
+        name: "Network Service Discovery",
+        status: "prevu",
+        how: { fr: "Scénario homelab : scan nmap depuis l'attaquant vers les victimes", en: "Homelab scenario: nmap scan from the attacker to the victims" },
+        href: "/projets/homelab-soc/",
+      },
+    ],
+  },
+];

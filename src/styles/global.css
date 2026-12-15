@@ -181,3 +181,26 @@ dd.sev-info { color: var(--cyan); } dd.sev-faible { color: var(--green); } dd.se
 .case .panel td { font-family: var(--sans); font-size: .95rem; }
 .case .panel td:first-child { font-family: var(--mono); white-space: nowrap; }
 .case .tags { padding-left: 0; }
+
+/* Matrice MITRE ATT&CK */
+.attack-legend { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0 0 18px; font-family: var(--mono); font-size: .85rem; color: var(--dim); }
+.attack-legend b { color: var(--ink); }
+.attack-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid; }
+.attack { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.attack.compact { grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; }
+.attack.compact .tech strong { font-size: .74rem; }
+.tactic { display: flex; flex-direction: column; gap: 8px; }
+.tactic h3 { margin: 0 0 2px; padding: 8px 10px; font-family: var(--mono); font-size: .8rem; color: var(--ink); background: rgba(13, 20, 38, .9); border: 1px solid var(--line); border-radius: 8px; }
+.tactic h3 .dim { display: block; font-size: .68rem; font-weight: 400; }
+.tech { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 8px; border: 1px solid; color: var(--ink); font-size: .82rem; transition: transform .15s, box-shadow .15s; }
+a.tech:hover { text-decoration: none; color: var(--ink); transform: translateY(-2px); }
+.tech code { font-size: .72rem; }
+.tech strong { font-family: var(--mono); font-weight: 700; font-size: .8rem; line-height: 1.35; }
+.tech .how { color: var(--dim); font-size: .78rem; line-height: 1.45; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.teste { --c: 0, 255, 156; } .partiel { --c: 255, 209, 102; } .bloque { --c: 0, 229, 255; } .prevu { --c: 125, 139, 176; }
+.tech, .attack-legend i { border-color: rgba(var(--c), .5); background: rgba(var(--c), .08); }
+.tech code { color: rgb(var(--c)); }
+a.tech:hover { box-shadow: 0 10px 30px -12px rgba(var(--c), .6); }
+.tech.prevu { border-style: dashed; background: transparent; }
+.attack.compact .tech { padding: 8px 10px; }

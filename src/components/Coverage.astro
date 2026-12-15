@@ -1,0 +1,33 @@
+---
+import { tactics, statusLabel, type Lang, type Status } from "../data/attack";
+interface Props { lang?: Lang; compact?: boolean }
+const { lang = "fr", compact = false } = Astro.props;
+const all = tactics.flatMap((t) => t.techniques);
+const count = (s: Status) => all.filter((x) => x.status === s).length;
+const order: Status[] = ["teste", "partiel", "bloque", "prevu"];
+const link = (h?: string) => (h && lang === "en" ? "/en" + h.replace("/projets/", "/projects/").replace("/rapports/", "/reports/") : h);
+---
+<div class="attack-legend" role="list">
+  {order.map((s) => (
+    <span role="listitem" class={`lg ${s}`}><i aria-hidden="true"></i><b>{count(s)}</b> {statusLabel[s][lang]}</span>
+  ))}
+</div>
+<div class={`attack ${compact ? "compact" : ""}`}>
+  {tactics.map((t) => (
+    <div class="tactic">
+      <h3><span class="dim">{t.id}</span>{t.name[lang]}</h3>
+      {t.techniques.map((x) => {
+        const href = link(x.href);
+        const body = (
+          <>
+            <code>{x.id}</code>
+            <strong>{x.name}</strong>
+            {!compact && <span class="how">{x.how[lang]}</span>}
+            <span class="sr">{statusLabel[x.status][lang]}</span>
+          </>
+        );
+        return href ? <a class={`tech ${x.status}`} href={href} title={x.how[lang]}>{body}</a> : <div class={`tech ${x.status}`} title={x.how[lang]}>{body}</div>;
+      })}
+    </div>
+  ))}
+</div>
