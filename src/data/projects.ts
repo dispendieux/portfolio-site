@@ -93,6 +93,7 @@ export const projects: Project[] = [
       "SSH par clé uniquement, root fermé, échange de clés post-quantique (ML-KEM)",
       "Pare-feu en liste blanche avec limite de connexions SSH par IP, fail2ban avec bannissement progressif",
       "Mises à jour de sécurité automatiques, journal d'audit, journaux persistants",
+      "Agent Wazuh relié au SOC de mon homelab par un tunnel WireGuard dédié : SSH, fail2ban et accès au site remontent au SIEM",
     ],
     decisions: [
       { choice: "Tester sur un vrai Debian 13 en CI", why: "Chaque push rejoue le playbook dans un conteneur systemd, vérifie qu'un second passage ne change rien, puis l'attaque." },
@@ -101,6 +102,7 @@ export const projects: Project[] = [
     proof: [
       "Tests d'attaque en CI : connexion root refusée, mots de passe refusés, l'attaquant est banni par fail2ban",
       "Appliqué sur le serveur réel : 0 échec",
+      "Test du tunnel en CI : l'agent atteint le SIEM, mais un lab compromis ne peut ni pinger ni joindre le SSH du serveur",
     ],
   },
   {
@@ -144,6 +146,7 @@ export const projects: Project[] = [
       "Pare-feu Proxmox en liste blanche : une victime ne peut parler qu'à l'attaquant et au SIEM",
       "Wazuh 4.14 tout-en-un (indexer, manager, dashboard), dimensionné pour 6 Go de RAM",
       "Un conteneur LXC non privilégié avec Docker et Uptime Kuma pour superviser le lab",
+      "Premier agent en production : le serveur de ce site, relié par un tunnel WireGuard dédié",
       "À venir : victimes Windows (Sysmon) et DVWA, sept scénarios ATT&CK, accès distant via mon VPN",
     ],
     decisions: [
