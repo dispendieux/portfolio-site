@@ -36,6 +36,7 @@ export const reports: Report[] = [
       { t: "07:24", e: "Même séquence : SSH, sudo vers root, 2 alertes 80710, déconnexion" },
       { t: "19:03 → 20:41", e: "Six fois la même séquence, à quelques minutes d'intervalle" },
       { t: "Total", e: "8 séquences identiques, 16 alertes 80710, 0 action suspecte entre la connexion et la déconnexion" },
+      { t: "22:02 / 22:06", e: "Règle 100100 en place : deux déploiements, 4 alertes classées en niveau 3, aucune nouvelle alerte de niveau 10" },
     ],
     investigation: [
       {
@@ -64,7 +65,7 @@ export const reports: Report[] = [
     ],
     actions: [
       "Fait : règle locale 100100 sur le manager, enfant de 80710, niveau 3 si l'interface s'appelle veth*, niveau 10 conservé pour toutes les autres",
-      "Test de la règle avec wazuh-logtest sur un vrai événement, avant et après",
+      "Vérifié en conditions réelles : déploiement relancé, alertes passées de 10 à 3, détection conservée pour les autres interfaces",
       "Piste suivante : une règle qui corrèle les déploiements (connexion du compte deploy, puis sudo deploy-site) pour les étiqueter automatiquement",
     ],
     lesson:
