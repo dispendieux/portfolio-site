@@ -34,6 +34,6 @@ const { p } = Astro.props;
       </>
     )}
 
-    <p class="cta"><a class="btn" href={p.repo}>voir le code ↗</a><a class="btn ghost" href="/#projets">← tous les projets</a></p>
+    <p class="cta">{p.repo && <a class="btn" href={p.repo}>voir le code ↗</a>}<a class="btn ghost" href="/#projets">← tous les projets</a></p>
   </article>
 </Base>

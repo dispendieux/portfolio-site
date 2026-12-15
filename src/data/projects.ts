@@ -3,7 +3,7 @@ export type Project = {
   name: string;
   tagline: string;
   status: "live" | "wip";
-  repo: string;
+  repo?: string;
   tags: string[];
   context: string;
   built: string[];
@@ -58,7 +58,7 @@ export const projects: Project[] = [
     slug: "portfolio-site",
     name: "portfolio-site",
     tagline: "Ce site : déployé seulement si tous les scans passent, sans une ligne de JavaScript.",
-    status: "wip",
+    status: "live",
     repo: "https://github.com/dispendieux/portfolio-site",
     tags: ["Astro", "Caddy", "Docker", "CSP stricte", "OWASP ZAP"],
     context: "Un site vitrine est une surface d'attaque comme une autre. Celui-ci est traité comme un service de production.",
@@ -66,9 +66,19 @@ export const projects: Project[] = [
       "Site statique, zéro JavaScript envoyé au navigateur : la CSP interdit tout script",
       "Conteneur Caddy non root, système de fichiers en lecture seule",
       "Contrôlé par secure-pipeline à chaque push, puis scanné en ligne par OWASP ZAP",
+      "Image signée (Sigstore, sans clé) avec son SBOM CycloneDX attesté, publiée sur ghcr.io",
+      "Le serveur vérifie la signature et l'identité exacte du workflow avant de lancer quoi que ce soit, avec retour arrière automatique",
+      "HTTPS automatique (Let's Encrypt), HSTS, CSP stricte, en-têtes de sécurité y compris sur les pages d'erreur",
     ],
-    decisions: [{ choice: "Zéro JavaScript", why: "Pas de script, pas de XSS exploitable, et une CSP qui peut le garantir." }],
-    proof: ["Déploiement sur le VPS en cours"],
+    decisions: [
+      { choice: "Zéro JavaScript", why: "Pas de script, pas de XSS exploitable, et une CSP qui peut le garantir." },
+      { choice: "Déployer par empreinte (digest), jamais par tag", why: "Le serveur lance exactement l'image testée et signée, octet pour octet." },
+      { choice: "Clé de déploiement à commande forcée", why: "Si la clé fuit, elle ne sait faire qu'une chose : déployer une image signée par ce dépôt." },
+    ],
+    proof: [
+      "Chaîne complète au vert : scans, build, signature, déploiement, attaque ZAP",
+      "ZAP a trouvé des pages 404 sans en-têtes de sécurité : corrigé et ajouté aux tests",
+    ],
   },
   {
     slug: "infra-vps",
@@ -78,17 +88,55 @@ export const projects: Project[] = [
     repo: "https://github.com/dispendieux/infra-vps",
     tags: ["Ansible", "Debian", "nftables", "Caddy", "Wazuh agent"],
     context: "La partie « Ops » du DevSecOps : un serveur décrit en code, durci, mesuré et surveillé.",
-    built: ["En préparation"],
-    decisions: [],
-    proof: [],
+    built: [
+      "Rôles Ansible sans dépendance externe : utilisateur admin, SSH, sysctl, pare-feu nftables, fail2ban, Docker, site, déploiement",
+      "SSH par clé uniquement, root fermé, échange de clés post-quantique (ML-KEM)",
+      "Pare-feu en liste blanche avec limite de connexions SSH par IP, fail2ban avec bannissement progressif",
+      "Mises à jour de sécurité automatiques, journal d'audit, journaux persistants",
+    ],
+    decisions: [
+      { choice: "Tester sur un vrai Debian 13 en CI", why: "Chaque push rejoue le playbook dans un conteneur systemd, vérifie qu'un second passage ne change rien, puis l'attaque." },
+      { choice: "Ne pas vider les règles du pare-feu", why: "Une table nftables dédiée : les règles de Docker survivent aux mises à jour." },
+    ],
+    proof: [
+      "Tests d'attaque en CI : connexion root refusée, mots de passe refusés, l'attaquant est banni par fail2ban",
+      "Appliqué sur le serveur réel : 0 échec",
+    ],
+  },
+  {
+    slug: "vpn-lab",
+    name: "vpn-lab",
+    tagline: "Mon propre VPN : tunnel WireGuard, kill switch, administration via Tor uniquement, et mode camouflé.",
+    status: "live",
+    tags: ["WireGuard", "Tor", "nftables", "Unbound", "Xray / Reality"],
+    context:
+      "Comprendre un VPN de l'intérieur plutôt que d'en acheter un : le construire, le verrouiller, puis vérifier qu'il ne fuit pas, ni en IPv4, ni en IPv6, ni par le DNS.",
+    built: [
+      "Un serveur Debian dont le port SSH est fermé au public : l'administration passe uniquement par un service caché Tor",
+      "Un tunnel WireGuard IPv4 + IPv6 pour PC et téléphone, avec création et révocation d'appareils en une commande",
+      "Un résolveur DNS Unbound qui bloque environ 349 000 domaines de pubs et de traqueurs",
+      "Une sortie chaînée vers un VPN partagé, avec kill switch côté serveur",
+      "Un tunnel camouflé (Xray, VLESS + Reality) qui ressemble à du HTTPS normal pour les réseaux qui bloquent les VPN",
+      "Sauvegarde chiffrée (age), redémarrage automatique de nuit après mise à jour, script de vérification en un clic",
+    ],
+    decisions: [
+      { choice: "Tester l'accès Tor avant de fermer la porte", why: "Le script de verrouillage refuse de tourner si on n'est pas déjà connecté par Tor : impossible de s'enfermer dehors." },
+      { choice: "Kill switch des deux côtés", why: "Si un tunnel tombe, le trafic s'arrête au lieu de sortir en clair." },
+      { choice: "Être honnête sur les limites", why: "Un VPN perso protège la vie privée, il ne rend pas anonyme : d'où la chaîne vers un VPN partagé et Tor pour le reste." },
+    ],
+    proof: [
+      "Coupures provoquées exprès : plus aucune page ne charge, puis tout revient",
+      "Aucune fuite IPv4, IPv6, DNS ou WebRTC constatée, sur PC et téléphone",
+      "Une clé exposée sur une capture d'écran : appareil révoqué et remplacé, leçon documentée",
+    ],
   },
   {
     slug: "homelab-soc",
     name: "homelab-soc",
-    tagline: "Cluster Proxmox, SOC Wazuh et VPN : détection et scénarios MITRE ATT&CK rejoués.",
+    tagline: "Cluster Proxmox et SOC Wazuh : détection et scénarios MITRE ATT&CK rejoués.",
     status: "wip",
     repo: "https://github.com/dispendieux/homelab-soc",
-    tags: ["Proxmox", "Wazuh", "VPN", "MITRE ATT&CK"],
+    tags: ["Proxmox", "Wazuh", "MITRE ATT&CK"],
     context: "Le côté Blue Team : collecter, détecter, et vérifier que la détection fonctionne vraiment.",
     built: ["En préparation"],
     decisions: [],
