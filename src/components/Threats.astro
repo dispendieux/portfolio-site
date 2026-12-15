@@ -4,8 +4,8 @@ interface Props { lang?: "fr" | "en" }
 const { lang = "fr" } = Astro.props;
 const t = await getThreats();
 const L = {
-  fr: { title: "MENACES // 24 H", attempts: "tentatives SSH", bans: "IP bannies", probes: "sondes web", intr: "intrusion", intrs: "intrusions", cis: "conformité CIS", pending: "après : mesure en cours", na: "Statistiques indisponibles au moment de la génération.", at: "relevé sur le serveur le", users: "comptes les plus essayés", ok: "connexions réussies : uniquement les comptes attendus" },
-  en: { title: "THREATS // 24 H", attempts: "SSH attempts", bans: "IPs banned", probes: "web probes", intr: "intrusion", intrs: "intrusions", cis: "CIS compliance", pending: "after: being measured", na: "Statistics unavailable when this page was generated.", at: "measured on the server on", users: "most tried usernames", ok: "successful logins: expected accounts only" },
+  fr: { title: "MENACES // 24 H", attempts: "tentatives SSH", bans: "IP bannies", probes: "sondes web", intr: "connexion inattendue", intrs: "connexions inattendues", cis: "conformité CIS", pending: "après : mesure en cours", na: "Statistiques indisponibles au moment de la génération.", at: "relevé sur le serveur le", users: "comptes les plus essayés", ok: "connexions réussies : uniquement les comptes attendus" },
+  en: { title: "THREATS // 24 H", attempts: "SSH attempts", bans: "IPs banned", probes: "web probes", intr: "connexion inattendue", intrs: "connexions inattendues", cis: "CIS compliance", pending: "after: being measured", na: "Statistics unavailable when this page was generated.", at: "measured on the server on", users: "most tried usernames", ok: "successful logins: expected accounts only" },
 }[lang];
 const before = cisScore(cis.before);
 const after = cis.after ? cisScore(cis.after) : null;
@@ -18,7 +18,7 @@ const after = cis.after ? cisScore(cis.after) : null;
         <div class="tile"><b>{t.ssh.attempts}</b><span>{L.attempts}</span></div>
         <div class="tile"><b>{t.fail2ban.bans_24h}</b><span>{L.bans}</span></div>
         <div class="tile"><b>{t.web.probes}</b><span>{L.probes}</span></div>
-        <div class={`tile ${t.ssh.unexpected_logins === 0 ? "good" : "bad"}`}><b>{t.ssh.unexpected_logins}</b><span>{t.ssh.unexpected_logins > 1 ? L.intrs : L.intr}</span></div>
+        <div class={`tile ${t.ssh.unexpected_logins === 0 ? "good" : "warn"}`}><b>{t.ssh.unexpected_logins}</b><span>{t.ssh.unexpected_logins > 1 ? L.intrs : L.intr}</span></div>
         <div class="tile cis"><b>{before} %{after !== null && <> → <span class="ok">{after} %</span></>}</b><span>{L.cis}{after === null && <> · <i>{L.pending}</i></>}</span></div>
       </div>
       <footer>
