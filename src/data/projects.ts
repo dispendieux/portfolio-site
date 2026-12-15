@@ -149,7 +149,9 @@ export const projects: Project[] = [
       "Wazuh 4.14 tout-en-un (indexer, manager, dashboard), dimensionné pour 6 Go de RAM",
       "Un conteneur LXC non privilégié avec Docker et Uptime Kuma pour superviser le lab",
       "Premier agent en production : le serveur de ce site, relié par un tunnel WireGuard dédié",
-      "À venir : victimes Windows (Sysmon) et DVWA, sept scénarios ATT&CK, accès distant via mon VPN",
+      "Une victime web DVWA (conteneur isolé, sauvegarde « propre » pour revenir en arrière) et un attaquant Kali sur mon réseau, qui ne voit que la zone victimes",
+      "Des règles de détection maison, testées avec wazuh-logtest puis en rejouant l'attaque",
+      "À venir : victime Windows (Sysmon), six autres scénarios ATT&CK, accès distant via mon VPN",
     ],
     decisions: [
       { choice: "Router plutôt que ponter", why: "En Wi-Fi, une seule adresse MAC est acceptée : l'hôte devient routeur, comme une box à la maison." },
@@ -157,10 +159,10 @@ export const projects: Project[] = [
       { choice: "Versions fixées, jamais latest", why: "« latest » pointait vers une version abandonnée : savoir exactement ce qui tourne, c'est la base." },
     ],
     proof: [
-      "Trois rapports d'analyse publiés sur ce site (/rapports), tirés des vraies alertes du serveur de production",
+      "Quatre rapports d'analyse tirés des vraies alertes du serveur de production, et un premier scénario d'attaque rejoué (IR-005, scan réseau T1046)",
       "Sept incidents rencontrés et documentés : symptôme, hypothèse, vérification, correction, leçon",
       "Un mot de passe vu sur une capture d'écran : considéré compromis et changé aussitôt",
-      "Scénarios prévus : scan réseau (T1046), force brute SSH et SMB (T1110), web shell (T1505.003), PowerShell encodé (T1059.001), compte admin créé (T1136.001)",
+      "Scénario S1 fait : scan réseau (T1046) détecté par une règle maison de niveau 10. Prévus : force brute SSH et SMB (T1110), web shell (T1505.003), PowerShell encodé (T1059.001), compte admin créé (T1136.001)",
     ],
   },
 ];

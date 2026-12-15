@@ -1,4 +1,4 @@
-// Rapports d'analyse rédigés à partir des vraies alertes Wazuh du serveur de ce site.
+// Rapports d'analyse rédigés à partir des vraies alertes Wazuh (serveur de ce site et homelab).
 // Heures en heure de Paris. Aucune adresse interne du lab n'est publiée.
 
 export type Report = {
@@ -218,5 +218,62 @@ export const reports: Report[] = [
     ],
     lesson:
       "Un tableau de bord est un détecteur comme un autre : il peut se tromper, et ses mots comptent. On vérifie la source (adresse, empreinte de clé, chronologie) avant de conclure, et on choisit un vocabulaire qui ne crie pas à l'incident avant l'enquête.",
+  },
+  {
+    slug: "ir-005-scan-reseau-homelab",
+    id: "IR-005",
+    title: "Scénario S1 : je scanne ma propre victime, que voit mon SOC ?",
+    date: "16 décembre 2026",
+    severity: "moyenne",
+    verdict: "Exercice : angle mort trouvé puis comblé",
+    tags: ["Homelab", "Purple team", "nmap", "T1046", "wazuh-logtest", "Règle maison"],
+    summary:
+      "Premier scénario d'attaque de mon homelab : depuis une machine Kali, je scanne un serveur web volontairement vulnérable (DVWA), isolé derrière le pare-feu Proxmox et surveillé par Wazuh. Le scan réussit en 11 secondes. Côté défense, Wazuh ne remonte que 4 alertes isolées de niveau 5, et rien du tout pour SSH. J'écris deux règles de détection, je rejoue l'attaque : cette fois, une alerte de niveau 10 nomme le scanner.",
+    context:
+      "Avant d'attaquer, un adversaire fait l'inventaire : quelles portes sont ouvertes, quels logiciels tournent derrière, dans quelle version. MITRE ATT&CK appelle ça T1046 (Network Service Discovery). C'est souvent la première trace visible d'une attaque, donc un bon endroit pour la repérer tôt. Le lab : un attaquant Kali sur mon réseau, une victime DVWA dans une zone isolée qui ne peut parler qu'à l'attaquant et au SIEM, et rien d'autre.",
+    timeline: [
+      { t: "00:49:09", e: "Kali lance nmap -sS -sV sur les 1 000 ports les plus courants de la victime" },
+      { t: "00:49:13", e: "SSH note « Connection closed » : nmap a lu la bannière d'OpenSSH puis raccroché" },
+      { t: "00:49:19", e: "Scan terminé : 2 ports ouverts (SSH OpenSSH 10.0, HTTP Apache 2.4.72), versions identifiées" },
+      { t: "00:49:21", e: "Wazuh : 4 alertes 31101 « Web server 400 error code », niveau 5, sans lien entre elles" },
+      { t: "00:52", e: "Analyse : journaux Apache lus deux fois (erreur de configuration corrigée), SSH classé niveau 0" },
+      { t: "00:55", e: "Règles 100110 et 100111 ajoutées sur le manager" },
+      { t: "00:56:33", e: "Attaque rejouée : 100111 signale la sonde SSH (niveau 3)" },
+      { t: "00:56:39", e: "100110 se déclenche : « Scan web probable : rafale d'erreurs 4xx depuis [IP de Kali] », niveau 10" },
+    ],
+    investigation: [
+      {
+        q: "Qu'est-ce que Wazuh a vu au premier passage ?",
+        a: "Seulement la phase de détection de versions (-sV) : nmap envoie à Apache des requêtes volontairement bizarres pour deviner sa version, Apache répond 400, et chaque réponse donne une alerte 31101 de niveau 5. Quatre alertes moyennes et isolées : dans un vrai SOC, elles passent inaperçues.",
+      },
+      {
+        q: "Pourquoi rien sur le scan de ports lui-même ?",
+        a: "Un scan SYN frappe à 1 000 portes sans jamais entrer : aucun service ne l'écrit dans un journal. Un SIEM qui lit des journaux ne peut pas le voir. Il faudrait une sonde réseau (Suricata ou Zeek) : c'est noté comme limite.",
+      },
+      {
+        q: "Et SSH ? Ma première hypothèse était fausse",
+        a: "La ligne était bien dans le journal (sshd-session : Connection closed by [IP de Kali]). J'ai d'abord pensé qu'OpenSSH 10, qui écrit sous le nouveau nom sshd-session, n'était pas reconnu par Wazuh. wazuh-logtest m'a donné tort : la ligne est décodée, l'IP extraite, puis classée par la règle 5722 au niveau 0, c'est-à-dire « normal, ne rien afficher ». Ce n'était pas un bug, mais un réglage.",
+      },
+      {
+        q: "Les 4 alertes étaient-elles vraiment 4 requêtes ?",
+        a: "Pas sûr : en relisant la configuration de l'agent, j'ai trouvé les journaux Apache déclarés deux fois (une fois automatiquement à l'installation, une fois par moi). Chaque ligne était donc envoyée en double. J'ai retiré le doublon avant de rejouer l'attaque, pour mesurer sur des données propres.",
+      },
+      {
+        q: "Comment détecter le scan sans noyer l'analyste ?",
+        a: "En corrélant plutôt qu'en montant le niveau de chaque événement. 100110 : au moins 4 erreurs web de la même IP en 30 secondes, c'est un scanner, pas un visiteur perdu, donc niveau 10. 100111 : une connexion SSH fermée sans authentification passe de 0 à 3, visible comme indice mais sans bruit. Au second passage, nmap a provoqué exactement 4 erreurs : la règle a sonné, mais avec zéro marge.",
+      },
+    ],
+    mitre: [
+      { id: "T1046", name: "Network Service Discovery", note: "Scan de ports et de versions : détecté sur la partie applicative après réglage" },
+    ],
+    actions: [
+      "Fait : règle 100110 (corrélation, niveau 10) et 100111 (sonde SSH, niveau 3) sur le manager, vérifiées en rejouant l'attaque",
+      "Fait : doublon de collecte Apache supprimé dans la configuration de l'agent",
+      "Fait : horloge de Kali passée à l'heure de Paris pour aligner la chronologie avec le SIEM",
+      "Limite assumée : un scan lent ou limité aux ports (sans -sV) reste invisible ; seuil de 4 erreurs atteint tout juste",
+      "Piste : sonde réseau Suricata sur le pont des victimes, puis une règle qui relie 100111 et 100110 de la même IP",
+    ],
+    lesson:
+      "Un SIEM ne voit que ce qu'on lui fait lire, et classe beaucoup de choses en « normal ». Rejouer une attaque contre soi-même est la seule façon de savoir ce qu'on rate vraiment. Et une hypothèse se teste (wazuh-logtest) avant d'être écrite dans un rapport.",
   },
 ];

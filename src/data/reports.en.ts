@@ -190,6 +190,60 @@ const en: Record<string, Text> = {
     lesson:
       "A dashboard is a detector like any other: it can be wrong, and its words matter. Check the source (address, key fingerprint, timeline) before concluding, and pick a vocabulary that does not cry incident before the investigation.",
   },
+  "ir-005-scan-reseau-homelab": {
+    title: "Scenario S1: I scan my own victim. What does my SOC see?",
+    date: "16 December 2026",
+    verdict: "Exercise: blind spot found, then closed",
+    tags: ["Homelab", "Purple team", "nmap", "T1046", "wazuh-logtest", "Custom rule"],
+    summary:
+      "First attack scenario in my homelab: from a Kali machine, I scan a deliberately vulnerable web server (DVWA), isolated behind the Proxmox firewall and monitored by Wazuh. The scan succeeds in 11 seconds. On the defence side, Wazuh raises only 4 unrelated level-5 alerts, and nothing at all for SSH. I write two detection rules and replay the attack: this time a level-10 alert names the scanner.",
+    context:
+      "Before attacking, an adversary takes inventory: which doors are open, which software runs behind them, in which version. MITRE ATT&CK calls it T1046 (Network Service Discovery). It is often the first visible trace of an attack, so a good place to catch it early. The lab: a Kali attacker on my network, a DVWA victim in an isolated zone that can only talk to the attacker and the SIEM, nothing else.",
+    timeline: [
+      { t: "00:49:09", e: "Kali runs nmap -sS -sV against the victim's 1,000 most common ports" },
+      { t: "00:49:13", e: "SSH logs \"Connection closed\": nmap read the OpenSSH banner and hung up" },
+      { t: "00:49:19", e: "Scan done: 2 open ports (SSH OpenSSH 10.0, HTTP Apache 2.4.72), versions identified" },
+      { t: "00:49:21", e: "Wazuh: 4 × 31101 \"Web server 400 error code\", level 5, unrelated to each other" },
+      { t: "00:52", e: "Analysis: Apache logs read twice (config mistake, fixed), SSH classified level 0" },
+      { t: "00:55", e: "Rules 100110 and 100111 added on the manager" },
+      { t: "00:56:33", e: "Attack replayed: 100111 flags the SSH probe (level 3)" },
+      { t: "00:56:39", e: "100110 fires: \"Probable web scan: burst of 4xx errors from [Kali IP]\", level 10" },
+    ],
+    investigation: [
+      {
+        q: "What did Wazuh see on the first run?",
+        a: "Only the version detection phase (-sV): nmap sends Apache deliberately odd requests to guess its version, Apache answers 400, and each answer becomes a level-5 31101 alert. Four isolated medium alerts: in a real SOC, they go unnoticed.",
+      },
+      {
+        q: "Why nothing about the port scan itself?",
+        a: "A SYN scan knocks on 1,000 doors without ever coming in: no service writes it to a log. A SIEM that reads logs cannot see it. That needs a network sensor (Suricata or Zeek): recorded as a limitation.",
+      },
+      {
+        q: "And SSH? My first hypothesis was wrong",
+        a: "The line was in the log (sshd-session: Connection closed by [Kali IP]). I first thought OpenSSH 10, which now logs as sshd-session, was not recognised by Wazuh. wazuh-logtest proved me wrong: the line is decoded, the IP extracted, then classified by rule 5722 at level 0, meaning \"normal, show nothing\". Not a bug, a tuning choice.",
+      },
+      {
+        q: "Were the 4 alerts really 4 requests?",
+        a: "Not sure: re-reading the agent config, I found the Apache logs declared twice (once automatically at install, once by me). Each line was sent twice. I removed the duplicate before replaying the attack, to measure on clean data.",
+      },
+      {
+        q: "How to detect the scan without drowning the analyst?",
+        a: "By correlating rather than raising each event's level. 100110: at least 4 web errors from the same IP within 30 seconds is a scanner, not a lost visitor, so level 10. 100111: an SSH connection closed without authentication goes from 0 to 3, visible as a clue but without noise. On the second run nmap caused exactly 4 errors: the rule fired, with zero margin.",
+      },
+    ],
+    mitre: [
+      { id: "T1046", name: "Network Service Discovery", note: "Port and version scan: detected at the application layer after tuning" },
+    ],
+    actions: [
+      "Done: rule 100110 (correlation, level 10) and 100111 (SSH probe, level 3) on the manager, verified by replaying the attack",
+      "Done: duplicate Apache collection removed from the agent config",
+      "Done: Kali clock set to Paris time to align the timeline with the SIEM",
+      "Accepted limitation: a slow or ports-only scan (no -sV) stays invisible; the 4-error threshold is only just reached",
+      "Next: Suricata network sensor on the victims' bridge, then a rule linking 100111 and 100110 from the same IP",
+    ],
+    lesson:
+      "A SIEM only sees what you make it read, and classifies a lot as \"normal\". Replaying an attack against yourself is the only way to know what you really miss. And a hypothesis gets tested (wazuh-logtest) before it is written into a report.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));

@@ -167,9 +167,9 @@ export const tactics: Tactic[] = [
       {
         id: "T1046",
         name: "Network Service Discovery",
-        status: "prevu",
-        how: { fr: "Scénario homelab : scan nmap depuis l'attaquant vers les victimes", en: "Homelab scenario: nmap scan from the attacker to the victims" },
-        href: "/projets/homelab-soc/",
+        status: "teste",
+        how: { fr: "Scan nmap depuis Kali vers DVWA : règle maison 100110 (rafale de 4xx, niveau 10) + 100111 (sonde SSH)", en: "nmap scan from Kali to DVWA: custom rule 100110 (4xx burst, level 10) + 100111 (SSH probe)" },
+        href: "/rapports/ir-005-scan-reseau-homelab/",
       },
     ],
   },

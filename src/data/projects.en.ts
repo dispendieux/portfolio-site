@@ -119,7 +119,9 @@ const en: Record<string, Text> = {
       "All-in-one Wazuh 4.14 (indexer, manager, dashboard), sized for 6 GB of RAM",
       "An unprivileged LXC container with Docker and Uptime Kuma to monitor the lab",
       "First production agent: this site's server, linked by a dedicated WireGuard tunnel",
-      "Coming next: Windows (Sysmon) and DVWA victims, seven ATT&CK scenarios, remote access through my VPN",
+      "A DVWA web victim (isolated container, clean backup to roll back) and a Kali attacker on my network that only sees the victims' zone",
+      "Custom detection rules, tested with wazuh-logtest and then by replaying the attack",
+      "Coming next: Windows victim (Sysmon), six more ATT&CK scenarios, remote access through my VPN",
     ],
     decisions: [
       { choice: "Route rather than bridge", why: "Over Wi-Fi only one MAC address is accepted: the host becomes a router, like a home box." },
@@ -127,10 +129,10 @@ const en: Record<string, Text> = {
       { choice: "Pinned versions, never latest", why: "\"latest\" pointed to an abandoned version: knowing exactly what runs is the basics." },
     ],
     proof: [
-      "Three analysis reports published on this site (/reports), drawn from the production server's real alerts",
+      "Four analysis reports drawn from the production server's real alerts, and a first replayed attack scenario (IR-005, network scan T1046)",
       "Seven incidents met and documented: symptom, hypothesis, check, fix, lesson",
       "A password seen on a screenshot: treated as compromised and changed at once",
-      "Planned scenarios: network scan (T1046), SSH and SMB brute force (T1110), web shell (T1505.003), encoded PowerShell (T1059.001), admin account created (T1136.001)",
+      "Scenario S1 done: network scan (T1046) caught by a custom level-10 rule. Planned: SSH and SMB brute force (T1110), web shell (T1505.003), encoded PowerShell (T1059.001), admin account created (T1136.001)",
     ],
   },
 };
