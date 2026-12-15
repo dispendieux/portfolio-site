@@ -52,7 +52,7 @@ export const reports: Report[] = [
       },
       {
         q: "Pourquoi le mode promiscuité ?",
-        a: "Quand Docker recrée le conteneur, il crée une interface virtuelle (veth) et la branche sur son pont réseau. Le noyau passe alors cette interface en mode promiscuité, ce qui est normal pour un port de pont, et l'audit du noyau le signale. Il y a deux événements par déploiement : l'interface du nouveau conteneur qui arrive et celle de l'ancien qui part.",
+        a: "Quand Docker recrée le conteneur, il crée une interface virtuelle (veth) et la branche sur son pont réseau. Le noyau passe alors cette interface en mode promiscuité, ce qui est normal pour un port de pont, et l'audit du noyau le signale. Il y a deux événements par déploiement : l'interface du nouveau conteneur qui arrive et celle de l'ancien qui part. Le détail d'une alerte le confirme : dev=vethde59307, et le programme à l'origine est comm=\"dockerd\" (/usr/bin/dockerd).",
       },
       {
         q: "Faut-il simplement désactiver la règle ?",
@@ -63,7 +63,7 @@ export const reports: Report[] = [
       { id: "T1040", name: "Network Sniffing", note: "Technique visée par la règle 80710, écartée ici" },
     ],
     actions: [
-      "Règle locale sur le manager : enfant de 80710, niveau 3 si l'interface s'appelle veth*, niveau 10 conservé pour toutes les autres",
+      "Fait : règle locale 100100 sur le manager, enfant de 80710, niveau 3 si l'interface s'appelle veth*, niveau 10 conservé pour toutes les autres",
       "Test de la règle avec wazuh-logtest sur un vrai événement, avant et après",
       "Piste suivante : une règle qui corrèle les déploiements (connexion du compte deploy, puis sudo deploy-site) pour les étiqueter automatiquement",
     ],
@@ -150,7 +150,7 @@ export const reports: Report[] = [
       },
       {
         q: "Qu'est-ce qui mérite d'être corrigé ?",
-        a: "La journalisation d'audit : auditd n'est pas installé et ses règles CIS (sudoers, modules du noyau, modification des utilisateurs) manquent. Ensuite, l'intégrité des fichiers avec AIDE, puis quelques réglages SSH (MaxStartups, DisableForwarding, bannière) et su réservé à un groupe.",
+        a: "La journalisation d'audit : auditd tourne bien (l'alerte de IR-001 vient de son journal), mais le contrôle d'installation échoue et ses règles CIS (sudoers, modules du noyau, modification des utilisateurs) manquent. Ensuite, l'intégrité des fichiers avec AIDE, puis quelques réglages SSH (MaxStartups, DisableForwarding, bannière) et su réservé à un groupe.",
       },
     ],
     mitre: [
