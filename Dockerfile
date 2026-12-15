@@ -11,6 +11,8 @@ RUN npm run build
 
 # --- Exécution : Caddy seul, non root, sans shell nécessaire ---
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+LABEL org.opencontainers.image.source="https://github.com/dispendieux/portfolio-site" \
+      org.opencontainers.image.description="Portfolio de Yusei : site statique zéro JS servi par Caddy non root"
 ENV XDG_DATA_HOME=/tmp/caddy/data XDG_CONFIG_HOME=/tmp/caddy/config
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build --chown=root:root /app/dist /srv
