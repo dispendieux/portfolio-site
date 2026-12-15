@@ -41,13 +41,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Construire l'image
-        run: docker build --pull -t portfolio-site:ci .
+        env:
+          GH_TOKEN: ${{ github.token }}   # lit l'état des pipelines publics (panneau de posture)
+        run: docker build --pull --secret id=gh_token,env=GH_TOKEN -t portfolio-site:ci .
       - name: Vérifier la sécurité du conteneur en fonctionnement
         run: |
           docker run -d --name site --read-only --tmpfs /tmp --cap-drop ALL \
             --security-opt no-new-privileges -p 127.0.0.1:8080:8080 portfolio-site:ci
           for _ in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
           h=$(curl -fsSI http://127.0.0.1:8080/)
+          n=$(curl -fsS http://127.0.0.1:8080/ | grep -o 'st-vert\|st-rouge\|st-en-cours\|st-indisponible' | sort | uniq -c | tr '\n' ' ')
+          echo "Panneau de posture : $n"
+          case "$n" in *indisponible*) echo "::warning::panneau de posture : état d'un dépôt indisponible (API GitHub)";; esac
           echo "$h"
           echo "$h" | grep -qi "content-security-policy: default-src 'none'.*script-src 'none'"
           echo "$h" | grep -qi '^x-content-type-options: nosniff'

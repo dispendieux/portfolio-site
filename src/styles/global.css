@@ -131,7 +131,7 @@ table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-s
 th, td { text-align: left; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 th { color: var(--dim); font-weight: 400; font-size: .76rem; letter-spacing: .1em; text-transform: uppercase; }
 tr:last-child td { border-bottom: 0; }
-.st-vert { color: var(--green); } .st-rouge { color: var(--red); } .st-en.cours, .st-en-cours { color: var(--amber); } .st-à-venir { color: var(--dim); }
+.st-vert { color: var(--green); } .st-rouge { color: var(--red); } .st-en.cours, .st-en-cours { color: var(--amber); } .st-hors-GitHub, .st-indisponible { color: var(--dim); }
 .panel footer { padding: 12px 20px; color: var(--dim); font-size: .8rem; font-family: var(--mono); border-top: 1px solid var(--line); }
 
 /* whoami */
