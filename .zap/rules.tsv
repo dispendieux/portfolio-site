@@ -6,4 +6,4 @@
 10036	FAIL	En-tête Server qui révèle la version
 10037	FAIL	X-Powered-By qui révèle la techno
 10096	WARN	Horodatage divulgué
-10035	WARN	HSTS (sans effet tant que le site est en HTTP)
+10035	FAIL	HSTS absent (le site est en HTTPS)
