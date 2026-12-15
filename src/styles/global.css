@@ -204,3 +204,15 @@ a.tech:hover { text-decoration: none; color: var(--ink); transform: translateY(-
 a.tech:hover { box-shadow: 0 10px 30px -12px rgba(var(--c), .6); }
 .tech.prevu { border-style: dashed; background: transparent; }
 .attack.compact .tech { padding: 8px 10px; }
+
+/* Menaces du jour */
+.threats .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tile { display: flex; flex-direction: column; gap: 4px; padding: 20px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.tile b { font-family: var(--mono); font-size: clamp(1.6rem, 3.6vw, 2.2rem); color: var(--magenta); text-shadow: 0 0 18px rgba(255, 43, 214, .35); }
+.tile span { color: var(--dim); font-family: var(--mono); font-size: .8rem; }
+.tile.good b { color: var(--green); text-shadow: 0 0 18px rgba(0, 255, 156, .35); }
+.tile.bad b { color: var(--red); }
+.tile.cis b { color: var(--amber); text-shadow: none; }
+.threats footer code { margin: 0 3px; color: var(--cyan); }
+nav a.lang { color: var(--bg); background: var(--green); padding: 0 8px; border-radius: 6px; font-weight: 700; }
+nav a.lang:hover { color: var(--bg); text-decoration: none; box-shadow: 0 0 16px rgba(0, 255, 156, .45); }

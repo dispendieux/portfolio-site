@@ -1,0 +1,149 @@
+// English version of reports.ts: same reports, translated text.
+import { reports as fr, type Report } from "./reports";
+
+type Text = Omit<Report, "slug" | "id" | "severity">;
+
+const en: Record<string, Text> = {
+  "ir-001-mode-promiscuite": {
+    title: "16 level-10 \"promiscuous mode\" alerts: an attacker sniffing the network?",
+    date: "15 December 2026",
+    verdict: "False positive: site deployments",
+    tags: ["Wazuh 80710", "auditd", "Docker", "CI correlation", "Tuning"],
+    summary:
+      "Sixteen level-10 alerts, the most severe of the day, report a network interface switched to promiscuous mode. Every one of them lands exactly when my CI deploys the site: Docker recreates the container and plugs in a new virtual interface. Verdict: false positive. The fix: a local rule that silences it without blinding the detection of real sniffing.",
+    context:
+      "An interface in promiscuous mode accepts every packet passing by, not only those addressed to it. That is what a sniffing tool like tcpdump does: MITRE classifies it as T1040 (Network Sniffing). On a web server it is not supposed to happen, hence Wazuh's level 10.",
+    timeline: [
+      { t: "05:15", e: "SSH login (×3), first sudo of the account (5403), 2 × 80710 alerts, session closed 15 s later" },
+      { t: "07:24", e: "Same sequence: SSH, sudo to root, 2 × 80710 alerts, logout" },
+      { t: "19:03 → 20:41", e: "The same sequence six times, a few minutes apart" },
+      { t: "Total", e: "8 identical sequences, 16 × 80710 alerts, 0 suspicious action between login and logout" },
+      { t: "22:02 / 22:06", e: "Rule 100100 in place: two deployments, 4 alerts classified at level 3, no new level-10 alert" },
+    ],
+    investigation: [
+      {
+        q: "Is it a real human session?",
+        a: "No. Each sequence lasts about 15 seconds and follows exactly the same order: key authentication, sudo to root, promiscuous interface, logout. A human does not do the same thing eight times to the second.",
+      },
+      {
+        q: "Who is logging in?",
+        a: "I compared the times with portfolio-site's GitHub Actions history (in UTC, so one hour earlier). All 8 sequences land 2 to 3 minutes after a CI run starts: 04:13, 06:21 (daily rebuild), 18:01, 18:05, 18:45, 18:57, 19:07 and 19:39 UTC. It is the deployment job, logging in with the deploy account.",
+      },
+      {
+        q: "Why a sudo to root?",
+        a: "By design: the deploy key is restricted by a forced command. It can only run one script, deploy-site, through sudo. That script verifies the image signature, then recreates the container.",
+      },
+      {
+        q: "Why promiscuous mode?",
+        a: "When Docker recreates the container, it creates a virtual interface (veth) and attaches it to its network bridge. The kernel then switches that interface to promiscuous mode, which is normal for a bridge port, and kernel auditing reports it. There are two events per deployment: the new container's interface arriving and the old one leaving. An alert's details confirm it: dev=vethde59307, and the originating program is comm=\"dockerd\" (/usr/bin/dockerd).",
+      },
+      {
+        q: "Should the rule simply be disabled?",
+        a: "No. Real sniffing on the public interface or on the SOC tunnel must stay a level-10 alert. I only lower the level for interfaces whose name starts with veth, that is, Docker's.",
+      },
+    ],
+    mitre: [{ id: "T1040", name: "Network Sniffing", note: "Technique targeted by rule 80710, ruled out here" }],
+    actions: [
+      "Done: local rule 100100 on the manager, child of 80710, level 3 if the interface is named veth*, level 10 kept for all others",
+      "Verified live: deployment rerun, alerts went from 10 to 3, detection kept for other interfaces",
+      "Next step: a rule correlating deployments (deploy account login, then sudo deploy-site) to label them automatically",
+    ],
+    lesson:
+      "A severe alert is not necessarily an incident: it has to be linked to what was really happening at that moment. And a false positive is tuned surgically, without disabling the detection.",
+  },
+  "ir-002-bots-ssh": {
+    title: "33 SSH attempts in one day: the Internet's background noise",
+    date: "15 December 2026",
+    verdict: "Background noise: controls effective",
+    tags: ["Wazuh 5718", "Wazuh 5710", "sshd", "fail2ban", "Brute force"],
+    summary:
+      "In one day, bots tried 33 times to get in over SSH: root logins, made-up accounts, abruptly dropped connections. None succeeded, and none stood a chance: the server only accepts keys, and only for one specific account. Every successful login of the day was mine or my CI's.",
+    context:
+      "Every public IP address is constantly scanned by bots trying common credentials. The server only accepts key authentication, root is forbidden, and fail2ban bans addresses that insist.",
+    timeline: [
+      { t: "05:16", e: "First attempt, 5 minutes after the agent was installed" },
+      { t: "05:16 → 19:17", e: "14 logins with a denied account (5718), 5 with a non-existent account (5710), 14 dropped connections (5740/5762)" },
+      { t: "Pace", e: "One to three attempts per hour, never in bursts: broad scans, not a targeted attack" },
+      { t: "Outcome", e: "0 successful authentication by a third party, 0 correlated brute-force alert (5712/5720)" },
+    ],
+    investigation: [
+      {
+        q: "Did any of these attempts succeed?",
+        a: "No. The day's 25 successful authentications all match known events: 24 to the 8 deployments (see IR-001) and 1 to my Ansible run while installing the agent.",
+      },
+      {
+        q: "What are these bots after?",
+        a: "\"Denied account\" means they try an account that exists but may not log in over SSH, typically root. \"Non-existent account\" gives away a dictionary of common names. Dropped connections come from scanners that grab the SSH banner and hang up.",
+      },
+      {
+        q: "Is it a targeted attack?",
+        a: "Nothing suggests it: few attempts, spread over the day, with generic names. A targeted attack would aim at my real admin account, keep insisting, or go through the website.",
+      },
+      {
+        q: "Why so few attempts?",
+        a: "fail2ban cuts off insisting addresses, so Wazuh only sees each bot's first tries. Without password authentication, those tries are doomed anyway.",
+      },
+    ],
+    mitre: [
+      { id: "T1110.001", name: "Brute Force: Password Guessing", note: "root and common account names" },
+      { id: "T1595", name: "Active Scanning", note: "Connections opened then dropped to read the banner" },
+    ],
+    actions: [
+      "No emergency action: the controls worked",
+      "Monitor the real alarm signal: a successful login outside the expected accounts and hours",
+      "Add fail2ban ban logs to a Wazuh dashboard to see what the barrier stops before the SIEM",
+    ],
+    lesson:
+      "Recognising noise is half of an analyst's job. What matters here is not that someone knocks on the door, but checking that no door opened.",
+  },
+  "ir-003-audit-cis": {
+    title: "CIS Debian 13 audit: 50% compliance, and why that number lies a little",
+    date: "15 December 2026",
+    verdict: "Compliance gaps: action plan",
+    tags: ["Wazuh SCA", "CIS Benchmark", "Hardening", "Risk management"],
+    summary:
+      "On connecting, the agent screened the server against the CIS Debian 13 benchmark: 100 checks passed, 99 failed and 8 not applicable, i.e. 50%. Some failures do not apply to my architecture, others are an accepted and documented risk. What remains is a real list of fixes, which I rank by priority.",
+    context:
+      "The CIS Benchmark is a recognised hardening standard. Wazuh's SCA module checks it automatically. It is an audit tool: its score is a starting point, not a verdict.",
+    timeline: [
+      { t: "05:11", e: "Agent connected, SCA audit launched right away" },
+      { t: "Result", e: "100 passed (19008), 99 failed (19007), 8 not applicable (19009)" },
+      { t: "Already compliant", e: "Root forbidden over SSH, no empty password, SSH ciphers and MACs, active nftables firewall, no unneeded service" },
+    ],
+    investigation: [
+      {
+        q: "Are all failures real problems?",
+        a: "No. The benchmark offers three firewalls to choose from (ufw, nftables or iptables) and checks all three: I use nftables, so the ufw and iptables checks fail mechanically. These are not vulnerabilities.",
+      },
+      {
+        q: "Which ones do I knowingly accept?",
+        a: "Separate partitions for /var, /home or /tmp: a single-disk VPS does not have them, and recreating them costs more than it brings. Password policies (length, expiry, history): no account logs in with a password, only keys are accepted. The bootloader password: only the hosting provider has console access.",
+      },
+      {
+        q: "What about passwordless sudo?",
+        a: "It is a real gap (\"users must provide password for privilege escalation\"). It is offset by an SSH key protected by a passphrase and by every sudo being logged in Wazuh, but I keep it as a risk to reduce.",
+      },
+      {
+        q: "What deserves fixing?",
+        a: "Audit logging: auditd does run (the IR-001 alert comes from its log), but the installation check fails and its CIS rules (sudoers, kernel modules, user changes) are missing. Next, file integrity with AIDE, then a few SSH settings (MaxStartups, DisableForwarding, banner) and su restricted to a group.",
+      },
+    ],
+    mitre: [
+      { id: "M1028", name: "Operating System Configuration", note: "ATT&CK mitigation covered by CIS hardening" },
+      { id: "M1047", name: "Audit", note: "Today's weakest point: auditd and its rules" },
+    ],
+    actions: [
+      "Done (infra-vps cis role): CIS audit rules, including a dedicated rule for log deletion (T1070.002)",
+      "Done: AIDE integrity baseline and daily check (dailyaidecheck)",
+      "Done: sudo logged to /var/log/sudo.log, su restricted to an empty group, MaxStartups, DisableForwarding, banners without system information, cron at 700, /dev/shm noexec",
+      "Done: accepted risks documented in docs/cis-risques-acceptes.md in the infra-vps repository",
+      "Left: apply on the server and rerun the audit to show the before / after",
+    ],
+    lesson:
+      "A compliance score is read line by line. Blindly fixing to push the number up can break a server; ignoring the number misses real holes. The right answer: triage, accept in writing, fix the rest.",
+  },
+};
+
+export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));
+
+export const severityLabel: Record<Report["severity"], string> = { info: "info", faible: "low", moyenne: "medium", "élevée": "high" };

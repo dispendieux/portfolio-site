@@ -4,13 +4,21 @@ import "@fontsource/jetbrains-mono/700.css";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/700.css";
 import "../styles/global.css";
+import { ui, toLang, href, type Lang } from "../i18n";
 
-interface Props { title?: string; description?: string }
-const { title = "Yusei — DevSecOps & Blue Team", description = "Portfolio de Yusei : DevSecOps, Blue Team et homelab. Du commit au SOC." } = Astro.props;
+interface Props { title?: string; description?: string; lang?: Lang }
+const { lang = "fr" } = Astro.props;
+const t = ui[lang];
+const { title = t.title, description = t.description } = Astro.props;
 const path = Astro.url.pathname;
+const other: Lang = lang === "fr" ? "en" : "fr";
+const site = "https://pf2xgzlj.com";
+const frPath = toLang(path, "fr");
+const enPath = toLang(path, "en");
+const isFr = (seg: string) => toLang(path, "fr").startsWith(seg);
 ---
 <!doctype html>
-<html lang="fr">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -20,23 +28,27 @@ const path = Astro.url.pathname;
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" hreflang="fr" href={site + frPath} />
+    <link rel="alternate" hreflang="en" href={site + enPath} />
+    <link rel="alternate" hreflang="x-default" href={site + frPath} />
     <title>{title}</title>
   </head>
   <body>
-    <a class="skip" href="#contenu">Aller au contenu</a>
+    <a class="skip" href="#contenu">{t.skip}</a>
     <div class="fx-grid" aria-hidden="true"></div>
     <div class="fx-scan" aria-hidden="true"></div>
     <header class="top">
-      <a class="brand" href="/" aria-label="Accueil">
+      <a class="brand" href={href(lang, "/")} aria-label={lang === "en" ? "Home" : "Accueil"}>
         <span class="prompt">yusei@soc</span><span class="dim">:~$</span><span class="caret" aria-hidden="true"></span>
       </a>
-      <nav aria-label="Navigation principale">
-        <a href="/#projets" aria-current={path.startsWith("/projets") ? "page" : undefined}>projets</a>
-        <a href="/rapports/" aria-current={path.startsWith("/rapports") ? "page" : undefined}>rapports</a>
-        <a href="/couverture/" aria-current={path.startsWith("/couverture") ? "page" : undefined}>att&ck</a>
-        <a href="/#posture">posture</a>
-        <a href="/#whoami">whoami</a>
+      <nav aria-label={lang === "en" ? "Main navigation" : "Navigation principale"}>
+        <a href={href(lang, "/#projets")} aria-current={isFr("/projets") ? "page" : undefined}>{t.nav.projects}</a>
+        <a href={href(lang, "/rapports/")} aria-current={isFr("/rapports") ? "page" : undefined}>{t.nav.reports}</a>
+        <a href={href(lang, "/couverture/")} aria-current={isFr("/couverture") ? "page" : undefined}>{t.nav.attack}</a>
+        <a href={href(lang, "/#posture")}>{t.nav.posture}</a>
+        <a href={href(lang, "/#whoami")}>{t.nav.whoami}</a>
         <a href="https://github.com/dispendieux" rel="noopener noreferrer">github ↗</a>
+        <a class="lang" href={toLang(path, other)} hreflang={other} lang={other} title={t.switchTitle}>{t.switchLabel}</a>
       </nav>
     </header>
     <main id="contenu">
@@ -44,10 +56,9 @@ const path = Astro.url.pathname;
     </main>
     <footer class="foot">
       <p>
-        <span class="ok">●</span> Ce site n'exécute aucun JavaScript : sa politique de sécurité (CSP) interdit tout script.
-        Il n'est déployé que si tous les contrôles de <a href="https://github.com/dispendieux/secure-pipeline">secure-pipeline</a> passent.
+        <span class="ok">●</span> {t.footer1} <a href="https://github.com/dispendieux/secure-pipeline">secure-pipeline</a> {t.footer2}
       </p>
-      <p class="dim">© {new Date().getFullYear()} Yusei · <a href="https://github.com/dispendieux/portfolio-site">code source</a> · <a href="/.well-known/security.txt">security.txt</a></p>
+      <p class="dim">© {new Date().getFullYear()} Yusei · <a href="https://github.com/dispendieux/portfolio-site">{t.source}</a> · <a href="/.well-known/security.txt">security.txt</a></p>
     </footer>
   </body>
 </html>

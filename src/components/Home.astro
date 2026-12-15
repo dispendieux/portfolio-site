@@ -1,0 +1,166 @@
+---
+import { ui, href, type Lang } from "../i18n";
+import { projects as projectsFr } from "../data/projects";
+import { projects as projectsEn } from "../data/projects.en";
+import { reports as reportsFr } from "../data/reports";
+import { reports as reportsEn } from "../data/reports.en";
+import { getPosture } from "../data/posture";
+import Coverage from "./Coverage.astro";
+import Threats from "./Threats.astro";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = ui[lang];
+const projects = lang === "en" ? projectsEn : projectsFr;
+const reports = lang === "en" ? reportsEn : reportsFr;
+const posture = await getPosture();
+const cls = (s: string) => "st-" + s.replace(/\s+/g, "-");
+const ciEn: Record<string, string> = { vert: "green", rouge: "red", "en cours": "running", "hors GitHub": "off GitHub", indisponible: "unavailable" };
+const ci = (s: string) => (lang === "en" ? ciEn[s] ?? s : s);
+const T = {
+  fr: {
+    roles: ["Analyste SOC / Blue Team", "DevSecOps Engineer", "Detection engineering", "Homelab builder"],
+    pitch: ["Je détecte, j'enquête et je durcis : ", "du commit au SOC", ". Des alertes triées, des serveurs durcis, une détection qui fonctionne vraiment."],
+    seeProjects: "voir les projets",
+    pTitle: "Des projets qui se prouvent",
+    pLead: "Chaque projet a son code public, ses runs rouges et verts, et ses décisions expliquées. Pas de capture d'écran : des preuves vérifiables.",
+    rTitle: "Rapports SOC",
+    rLead: "Ce serveur est surveillé par mon SIEM Wazuh. Je trie ses vraies alertes et je les documente comme en SOC : chronologie, analyse, MITRE ATT&CK, actions.",
+    mTitle: "Ce serveur est attaqué. Il tient.",
+    mLead: "Chaque heure, le serveur qui vous sert cette page compte ce qu'il a bloqué. Le site relit ces chiffres à chaque génération. Uniquement des totaux : aucune adresse n'est publiée.",
+    cTitle: "Ce que mon SOC sait voir",
+    cLead: "Ma couverture MITRE ATT&CK : vert = détecté et vérifié, orange = règle en place, cyan = bloqué en amont, gris = prévu.",
+    cMore: "Voir le détail et les preuves →",
+    sTitle: "Posture de sécurité, en direct",
+    sLead: "L'état réel du pipeline de chaque dépôt, relevé à la génération de cette page. Un rouge resterait affiché : c'est le principe.",
+    repo: "Dépôt", pipeline: "Pipeline", push: "Dernier push", at: "relevé le", src: "source : API GitHub",
+    alt: "Illustration animée : Yusei de dos face à trois écrans, un terminal qui exécute le pipeline, une carte des menaces Wazuh et un radar ZAP.",
+    degree: ["Master Expert en Informatique et Systèmes d'Information", "option ", "Cybersécurité"],
+    certAlt: ["Certification CEH obtenue", "Certification CompTIA Security+ obtenue"],
+    files: ["formation.txt", "certifications/", "stack.txt"],
+  },
+  en: {
+    roles: ["SOC Analyst / Blue Team", "DevSecOps Engineer", "Detection engineering", "Homelab builder"],
+    pitch: ["I detect, investigate and harden: ", "from commit to SOC", ". Triaged alerts, hardened servers, detection that actually works."],
+    seeProjects: "see the projects",
+    pTitle: "Projects that prove themselves",
+    pLead: "Each project has its public code, its red and green runs, and its decisions explained. No screenshots: verifiable proof.",
+    rTitle: "SOC reports",
+    rLead: "This server is monitored by my Wazuh SIEM. I triage its real alerts and document them the way a SOC does: timeline, analysis, MITRE ATT&CK, actions.",
+    mTitle: "This server is under attack. It holds.",
+    mLead: "Every hour, the server delivering this page counts what it blocked. The site reads those numbers on every build. Totals only: no address is published.",
+    cTitle: "What my SOC can see",
+    cLead: "My MITRE ATT&CK coverage: green = detected and verified, orange = rule in place, cyan = blocked upstream, grey = planned.",
+    cMore: "See the details and the proof →",
+    sTitle: "Security posture, live",
+    sLead: "The real pipeline state of each repository, read when this page was built. A red one would stay on display: that is the point.",
+    repo: "Repository", pipeline: "Pipeline", push: "Last push", at: "read on", src: "source: GitHub API",
+    alt: "Animated illustration: Yusei seen from behind facing three screens, a terminal running the pipeline, a Wazuh threat map and a ZAP radar.",
+    degree: ["Master's degree: Expert in Computing and Information Systems", "major ", "Cybersecurity"],
+    certAlt: ["CEH certification obtained", "CompTIA Security+ certification obtained"],
+    files: ["education.txt", "certifications/", "stack.txt"],
+  },
+}[lang];
+---
+<section class="hero" aria-labelledby="nom">
+  <div>
+    <p class="who"><b>$</b> ./intro.sh --user yusei{lang === "en" && " --lang en"}</p>
+    <h1 id="nom" class="glitch" data-text="YUSEI">YUSEI</h1>
+    <div class="roles" aria-label={T.roles.join(", ")}>
+      {T.roles.map((r) => <span>{r}</span>)}
+    </div>
+    <p class="pitch">{T.pitch[0]}<span class="ok">{T.pitch[1]}</span>{T.pitch[2]}</p>
+    <div class="cta">
+      <a class="btn" href="#projets">{T.seeProjects}</a>
+      <a class="btn ghost" href="https://github.com/dispendieux">github ↗</a>
+    </div>
+  </div>
+  <figure>
+    <img src="/avatar.svg" width="800" height="520" alt={T.alt} />
+  </figure>
+</section>
+
+<section id="projets" aria-labelledby="t-projets">
+  <p class="cmd">ls ~/{lang === "en" ? "projects" : "projets"}</p>
+  <h2 id="t-projets">{T.pTitle}</h2>
+  <p class="lead">{T.pLead}</p>
+  <div class="grid">
+    {projects.map((p) => (
+      <a class="card" href={href(lang, `/projets/${p.slug}/`)}>
+        <span class={`badge ${p.status}`}>{t.status[p.status]}</span>
+        <h3>{p.name}</h3>
+        <p>{p.tagline}</p>
+        <ul class="tags">{p.tags.map((x) => <li>{x}</li>)}</ul>
+      </a>
+    ))}
+  </div>
+</section>
+
+<section id="rapports" aria-labelledby="t-rapports">
+  <p class="cmd">ls ~/soc/{lang === "en" ? "reports" : "rapports"}</p>
+  <h2 id="t-rapports">{T.rTitle}</h2>
+  <p class="lead">{T.rLead}</p>
+  <div class="grid">
+    {reports.map((r) => (
+      <a class="card" href={href(lang, `/rapports/${r.slug}/`)}>
+        <span class={`badge sev-${r.severity}`}>{r.id} · {r.verdict}</span>
+        <h3>{r.title}</h3>
+        <ul class="tags">{r.tags.slice(0, 3).map((x) => <li>{x}</li>)}</ul>
+      </a>
+    ))}
+  </div>
+</section>
+
+<section id="menaces" aria-labelledby="t-menaces">
+  <p class="cmd">tail -f /var/log/{lang === "en" ? "threats" : "menaces"}</p>
+  <h2 id="t-menaces">{T.mTitle}</h2>
+  <p class="lead">{T.mLead}</p>
+  <Threats lang={lang} />
+</section>
+
+<section id="couverture" aria-labelledby="t-cov">
+  <p class="cmd">soc --coverage --framework mitre-attack</p>
+  <h2 id="t-cov">{T.cTitle}</h2>
+  <p class="lead">{T.cLead} <a href={href(lang, "/couverture/")}>{T.cMore}</a></p>
+  <Coverage lang={lang} compact />
+</section>
+
+<section id="posture" aria-labelledby="t-posture">
+  <p class="cmd">cat /var/log/security-posture</p>
+  <h2 id="t-posture">{T.sTitle}</h2>
+  <p class="lead">{T.sLead}</p>
+  <div class="panel">
+    <header><b>SECURITY POSTURE</b><span class="live-dot" aria-hidden="true">● LIVE</span></header>
+    <table>
+      <thead><tr><th scope="col">{T.repo}</th><th scope="col">{T.pipeline}</th><th scope="col">{T.push}</th></tr></thead>
+      <tbody>
+        {posture.rows.map((r) => (
+          <tr><td>{r.name}</td><td class={cls(r.ci)}>● {ci(r.ci)}</td><td class="dim">{r.updated}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    <footer>{T.at} {posture.at} · {T.src}</footer>
+  </div>
+</section>
+
+<section id="whoami" aria-labelledby="t-whoami">
+  <p class="cmd">whoami</p>
+  <h2 id="t-whoami">Yusei</h2>
+  <div class="term">
+    <div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
+<pre><span class="p">yusei@soc:~$</span> cat {T.files[0]}
+{T.degree[0]}
+{T.degree[1]}<span class="c">{T.degree[2]}</span>
+
+<span class="p">yusei@soc:~$</span> ls {T.files[1]}
+<span class="c">CEH</span>   <span class="c">CompTIA-Security+</span>
+
+<span class="p">yusei@soc:~$</span> cat {T.files[2]}
+Wazuh · MITRE ATT&CK · auditd · fail2ban · Proxmox · WireGuard · Linux
+Gitleaks · Semgrep · Trivy · cosign · OPA/Conftest · OWASP ZAP
+GitHub Actions · Docker · Caddy · Ansible</pre>
+  </div>
+  <div class="certs">
+    <img src="/cert-ceh.svg" width="250" height="44" alt={T.certAlt[0]} />
+    <img src="/cert-secplus.svg" width="250" height="44" alt={T.certAlt[1]} />
+  </div>
+</section>

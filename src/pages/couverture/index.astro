@@ -1,12 +1,5 @@
 ---
 import Base from "../../layouts/Base.astro";
-import Coverage from "../../components/Coverage.astro";
+import CoveragePage from "../../components/CoveragePage.astro";
 ---
-<Base title="Couverture MITRE ATT&CK — Yusei" description="Les techniques d'attaque que mon SOC sait détecter ou bloquer, avec la preuve pour chacune.">
-  <section class="case wide" aria-labelledby="t-cov">
-    <p class="cmd">soc --coverage --framework mitre-attack</p>
-    <h1 id="t-cov">Couverture MITRE ATT&CK</h1>
-    <p class="lead">Les techniques d'attaque que mon SOC sait détecter ou bloquer. Une case n'est verte que si la détection a été vue et vérifiée, avec un lien vers la preuve. Le gris, c'est ce qui reste à faire : un SOC honnête connaît ses angles morts.</p>
-    <Coverage />
-  </section>
-</Base>
+<Base lang="fr" title="Couverture MITRE ATT&CK — Yusei" description="Les techniques d'attaque que mon SOC sait détecter ou bloquer, avec la preuve pour chacune."><CoveragePage lang="fr" /></Base>

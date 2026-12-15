@@ -1,0 +1,10 @@
+---
+import Base from "../../../layouts/Base.astro";
+import ReportPage from "../../../components/ReportPage.astro";
+import { reports } from "../../../data/reports.en";
+export function getStaticPaths() {
+  return reports.map((r) => ({ params: { slug: r.slug }, props: { r } }));
+}
+const { r } = Astro.props;
+---
+<Base lang="en" title={`${r.id} — ${r.title}`} description={r.summary}><ReportPage r={r} lang="en" /></Base>

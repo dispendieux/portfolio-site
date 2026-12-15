@@ -84,7 +84,7 @@ export const projects: Project[] = [
     slug: "infra-vps",
     name: "infra-vps",
     tagline: "Un VPS durci et reconstruit en une commande : Ansible, Caddy, Docker, supervision.",
-    status: "wip",
+    status: "live",
     repo: "https://github.com/dispendieux/infra-vps",
     tags: ["Ansible", "Debian", "nftables", "Caddy", "Wazuh agent"],
     context: "La partie « Ops » du DevSecOps : un serveur décrit en code, durci, mesuré et surveillé.",
@@ -94,6 +94,8 @@ export const projects: Project[] = [
       "Pare-feu en liste blanche avec limite de connexions SSH par IP, fail2ban avec bannissement progressif",
       "Mises à jour de sécurité automatiques, journal d'audit, journaux persistants",
       "Agent Wazuh relié au SOC de mon homelab par un tunnel WireGuard dédié : SSH, fail2ban et accès au site remontent au SIEM",
+      "Corrections de l'audit CIS Debian 13 : règles auditd, intégrité des fichiers (AIDE), sudo journalisé, su réservé ; écarts acceptés documentés",
+      "Un minuteur qui publie chaque heure les menaces bloquées (totaux uniquement), affichées sur ce site",
     ],
     decisions: [
       { choice: "Tester sur un vrai Debian 13 en CI", why: "Chaque push rejoue le playbook dans un conteneur systemd, vérifie qu'un second passage ne change rien, puis l'attaque." },

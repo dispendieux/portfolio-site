@@ -1,39 +1,10 @@
 ---
 import Base from "../../layouts/Base.astro";
+import ProjectPage from "../../components/ProjectPage.astro";
 import { projects } from "../../data/projects";
 export function getStaticPaths() {
   return projects.map((p) => ({ params: { slug: p.slug }, props: { p } }));
 }
 const { p } = Astro.props;
 ---
-<Base title={`${p.name} — Yusei`} description={p.tagline}>
-  <article class="case">
-    <p class="cmd">cat ~/projets/{p.slug}/README</p>
-    <span class={`badge ${p.status}`}>{p.status === "live" ? "en ligne" : "en construction"}</span>
-    <h1>{p.name}</h1>
-    <p class="lead">{p.tagline}</p>
-    <ul class="tags">{p.tags.map((t) => <li>{t}</li>)}</ul>
-
-    <h2>Contexte</h2>
-    <p>{p.context}</p>
-
-    <h2>Ce que j'ai construit</h2>
-    <ul>{p.built.map((b) => <li>{b}</li>)}</ul>
-
-    {p.decisions.length > 0 && (
-      <>
-        <h2>Décisions</h2>
-        <div class="decisions">{p.decisions.map((d) => <div><b>{d.choice}</b><span class="dim">{d.why}</span></div>)}</div>
-      </>
-    )}
-
-    {p.proof.length > 0 && (
-      <>
-        <h2>Preuves</h2>
-        <ul>{p.proof.map((x) => <li>{x}</li>)}</ul>
-      </>
-    )}
-
-    <p class="cta">{p.repo && <a class="btn" href={p.repo}>voir le code ↗</a>}<a class="btn ghost" href="/#projets">← tous les projets</a></p>
-  </article>
-</Base>
+<Base lang="fr" title={`${p.name} — Yusei`} description={p.tagline}><ProjectPage p={p} lang="fr" /></Base>

@@ -1,0 +1,16 @@
+---
+import Coverage from "./Coverage.astro";
+import type { Lang } from "../i18n";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const T = {
+  fr: { h: "Couverture MITRE ATT&CK", lead: "Les techniques d'attaque que mon SOC sait détecter ou bloquer. Une case n'est verte que si la détection a été vue et vérifiée, avec un lien vers la preuve. Le gris, c'est ce qui reste à faire : un SOC honnête connaît ses angles morts." },
+  en: { h: "MITRE ATT&CK coverage", lead: "The attack techniques my SOC can detect or block. A cell is only green if the detection was seen and verified, with a link to the proof. Grey is what is left to do: an honest SOC knows its blind spots." },
+}[lang];
+---
+<section class="case wide" aria-labelledby="t-cov">
+  <p class="cmd">soc --coverage --framework mitre-attack</p>
+  <h1 id="t-cov">{T.h}</h1>
+  <p class="lead">{T.lead}</p>
+  <Coverage lang={lang} />
+</section>

@@ -1,0 +1,36 @@
+---
+import { ui, href, type Lang } from "../i18n";
+import type { Project } from "../data/projects";
+interface Props { p: Project; lang: Lang }
+const { p, lang } = Astro.props;
+const t = ui[lang];
+---
+<article class="case">
+  <p class="cmd">cat ~/{lang === "en" ? "projects" : "projets"}/{p.slug}/README</p>
+  <span class={`badge ${p.status}`}>{t.status[p.status]}</span>
+  <h1>{p.name}</h1>
+  <p class="lead">{p.tagline}</p>
+  <ul class="tags">{p.tags.map((x) => <li>{x}</li>)}</ul>
+
+  <h2>{t.context}</h2>
+  <p>{p.context}</p>
+
+  <h2>{t.built}</h2>
+  <ul>{p.built.map((b) => <li>{b}</li>)}</ul>
+
+  {p.decisions.length > 0 && (
+    <>
+      <h2>{t.decisions}</h2>
+      <div class="decisions">{p.decisions.map((d) => <div><b>{d.choice}</b><span class="dim">{d.why}</span></div>)}</div>
+    </>
+  )}
+
+  {p.proof.length > 0 && (
+    <>
+      <h2>{t.proof}</h2>
+      <ul>{p.proof.map((x) => <li>{x}</li>)}</ul>
+    </>
+  )}
+
+  <p class="cta">{p.repo && <a class="btn" href={p.repo}>{t.code}</a>}<a class="btn ghost" href={href(lang, "/#projets")}>{t.allProjects}</a></p>
+</article>

@@ -1,21 +1,5 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { reports } from "../../data/reports";
+import ReportsIndex from "../../components/ReportsIndex.astro";
 ---
-<Base title="Rapports SOC — Yusei" description="Rapports d'analyse rédigés à partir des vraies alertes Wazuh du serveur de ce site.">
-  <section class="case wide" aria-labelledby="t-rapports">
-    <p class="cmd">ls ~/soc/rapports</p>
-    <h1 id="t-rapports">Rapports SOC</h1>
-    <p class="lead">Le serveur de ce site envoie ses journaux à mon SIEM Wazuh, dans mon homelab. Voici ce que j'en tire : de vraies alertes, triées, expliquées et classées comme le ferait un analyste SOC.</p>
-    <div class="grid">
-      {reports.map((r) => (
-        <a class="card" href={`/rapports/${r.slug}/`}>
-          <span class={`badge sev-${r.severity}`}>{r.id} · {r.verdict}</span>
-          <h3>{r.title}</h3>
-          <p>{r.summary.split(". ")[0]}.</p>
-          <ul class="tags">{r.tags.map((t) => <li>{t}</li>)}</ul>
-        </a>
-      ))}
-    </div>
-  </section>
-</Base>
+<Base lang="fr" title="Rapports SOC — Yusei" description="Rapports d'analyse rédigés à partir des vraies alertes Wazuh du serveur de ce site."><ReportsIndex lang="fr" /></Base>

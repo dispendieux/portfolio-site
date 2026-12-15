@@ -1,0 +1,27 @@
+---
+import { href, type Lang } from "../i18n";
+import { reports as fr } from "../data/reports";
+import { reports as en } from "../data/reports.en";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const reports = lang === "en" ? en : fr;
+const T = {
+  fr: { h: "Rapports SOC", lead: "Le serveur de ce site envoie ses journaux à mon SIEM Wazuh, dans mon homelab. Voici ce que j'en tire : de vraies alertes, triées, expliquées et classées comme le ferait un analyste SOC.", dir: "rapports" },
+  en: { h: "SOC reports", lead: "This site's server sends its logs to my Wazuh SIEM, in my homelab. Here is what I make of them: real alerts, triaged, explained and classified the way a SOC analyst would.", dir: "reports" },
+}[lang];
+---
+<section class="case wide" aria-labelledby="t-rapports">
+  <p class="cmd">ls ~/soc/{T.dir}</p>
+  <h1 id="t-rapports">{T.h}</h1>
+  <p class="lead">{T.lead}</p>
+  <div class="grid">
+    {reports.map((r) => (
+      <a class="card" href={href(lang, `/rapports/${r.slug}/`)}>
+        <span class={`badge sev-${r.severity}`}>{r.id} · {r.verdict}</span>
+        <h3>{r.title}</h3>
+        <p>{r.summary.split(". ")[0]}.</p>
+        <ul class="tags">{r.tags.map((x) => <li>{x}</li>)}</ul>
+      </a>
+    ))}
+  </div>
+</section>

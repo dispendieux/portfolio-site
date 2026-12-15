@@ -1,0 +1,10 @@
+---
+import Base from "../../../layouts/Base.astro";
+import ProjectPage from "../../../components/ProjectPage.astro";
+import { projects } from "../../../data/projects.en";
+export function getStaticPaths() {
+  return projects.map((p) => ({ params: { slug: p.slug }, props: { p } }));
+}
+const { p } = Astro.props;
+---
+<Base lang="en" title={`${p.name} — Yusei`} description={p.tagline}><ProjectPage p={p} lang="en" /></Base>

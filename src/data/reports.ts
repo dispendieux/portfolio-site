@@ -159,10 +159,11 @@ export const reports: Report[] = [
       { id: "M1047", name: "Audit", note: "Le point le plus faible aujourd'hui : auditd et ses règles" },
     ],
     actions: [
-      "Priorité 1 : auditd et les règles CIS d'audit, ajoutés au rôle Ansible et testés en CI",
-      "Priorité 2 : AIDE pour l'intégrité des fichiers, avec un contrôle quotidien remonté dans Wazuh",
-      "Priorité 3 : réglages SSH restants et su limité au groupe d'administration",
-      "Documenter les risques acceptés (partitions, mots de passe, chargeur de démarrage) et relancer l'audit pour mesurer l'avant / après",
+      "Fait (rôle cis d'infra-vps) : règles d'audit CIS, dont une règle dédiée à l'effacement de journaux (T1070.002)",
+      "Fait : base d'intégrité AIDE et contrôle quotidien (dailyaidecheck)",
+      "Fait : sudo journalisé dans /var/log/sudo.log, su réservé à un groupe vide, MaxStartups, DisableForwarding, bannières sans information système, cron en 700, /dev/shm en noexec",
+      "Fait : risques acceptés documentés dans docs/cis-risques-acceptes.md du dépôt infra-vps",
+      "Reste : appliquer sur le serveur et relancer l'audit pour afficher l'avant / après",
     ],
     lesson:
       "Un score de conformité se lit ligne par ligne. Corriger aveuglément pour faire monter le chiffre peut casser un serveur ; ignorer le chiffre fait passer à côté de vrais trous. La bonne réponse : trier, accepter par écrit, corriger le reste.",

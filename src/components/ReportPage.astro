@@ -1,0 +1,47 @@
+---
+import { ui, href, type Lang } from "../i18n";
+import type { Report } from "../data/reports";
+import { severityLabel } from "../data/reports.en";
+interface Props { r: Report; lang: Lang }
+const { r, lang } = Astro.props;
+const t = ui[lang];
+const sev = lang === "en" ? severityLabel[r.severity] : r.severity;
+---
+<article class="case">
+  <p class="cmd">cat ~/soc/{lang === "en" ? "reports" : "rapports"}/{r.id}.md</p>
+  <span class={`badge sev-${r.severity}`}>{r.verdict}</span>
+  <h1>{r.id}</h1>
+  <p class="subtitle">{r.title}</p>
+  <dl class="meta">
+    <div><dt>{t.date}</dt><dd>{r.date}</dd></div>
+    <div><dt>{t.severity}</dt><dd class={`sev-${r.severity}`}>{sev}</dd></div>
+    <div><dt>{t.source2}</dt><dd>Wazuh · agent yusei-web-01</dd></div>
+  </dl>
+  <ul class="tags">{r.tags.map((x) => <li>{x}</li>)}</ul>
+
+  <h2>{t.summary}</h2>
+  <p>{r.summary}</p>
+
+  <h2>{t.context}</h2>
+  <p>{r.context}</p>
+
+  <h2>{t.timeline}</h2>
+  <div class="panel"><table>
+    <thead><tr><th scope="col">{t.time}</th><th scope="col">{t.event}</th></tr></thead>
+    <tbody>{r.timeline.map((x) => <tr><td class="ok">{x.t}</td><td>{x.e}</td></tr>)}</tbody>
+  </table></div>
+
+  <h2>{t.analysis}</h2>
+  <div class="decisions">{r.investigation.map((x) => <div><b>{x.q}</b><span class="dim">{x.a}</span></div>)}</div>
+
+  <h2>MITRE ATT&CK</h2>
+  <ul>{r.mitre.map((m) => <li><code>{m.id}</code> {m.name} <span class="dim">· {m.note}</span></li>)}</ul>
+
+  <h2>{t.actions}</h2>
+  <ul>{r.actions.map((a) => <li>{a}</li>)}</ul>
+
+  <h2>{t.lesson}</h2>
+  <p>{r.lesson}</p>
+
+  <p class="cta"><a class="btn ghost" href={href(lang, "/rapports/")}>{t.allReports}</a><a class="btn ghost" href={href(lang, "/projets/homelab-soc/")}>{t.homelab}</a></p>
+</article>
