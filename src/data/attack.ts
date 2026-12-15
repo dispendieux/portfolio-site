@@ -44,8 +44,9 @@ export const tactics: Tactic[] = [
       {
         id: "T1078",
         name: "Valid Accounts",
-        status: "partiel",
-        how: { fr: "Chaque connexion réussie remonte (5715) et AllowUsers limite les comptes ; règle dédiée « compte inattendu » à écrire", en: "Every successful login is reported (5715) and AllowUsers restricts accounts; a dedicated 'unexpected account' rule is still to write" },
+        status: "teste",
+        how: { fr: "Toute connexion hors des comptes attendus est comptée et affichée sur ce site ; 4 connexions root détectées, enquêtées et expliquées (IR-004)", en: "Any login outside the expected accounts is counted and shown on this site; 4 root logins detected, investigated and explained (IR-004)" },
+        href: "/rapports/ir-004-connexions-root/",
       },
       {
         id: "T1190",

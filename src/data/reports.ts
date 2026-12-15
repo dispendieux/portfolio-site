@@ -169,4 +169,54 @@ export const reports: Report[] = [
     lesson:
       "Un score de conformité se lit ligne par ligne. Corriger aveuglément pour faire monter le chiffre peut casser un serveur ; ignorer le chiffre fait passer à côté de vrais trous. La bonne réponse : trier, accepter par écrit, corriger le reste.",
   },
+  {
+    slug: "ir-004-connexions-root",
+    id: "IR-004",
+    title: "Mon propre tableau de bord affiche « 4 intrusions » : enquête",
+    date: "15 décembre 2026",
+    severity: "info",
+    verdict: "Faux positif : installation du serveur",
+    tags: ["sshd", "journalctl", "T1078", "Empreinte de clé", "Tuning"],
+    summary:
+      "Le premier relevé du panneau « menaces » de ce site affiche 4 connexions réussies avec un compte autre que mon admin ou la CI. Je les retrouve dans le journal SSH : 4 connexions root, faites avec ma propre clé, depuis ma propre adresse, pendant l'installation du serveur, juste avant qu'Ansible ferme root. Verdict : faux positif, et l'occasion de corriger un mot trop alarmant.",
+    context:
+      "Le panneau compte chaque connexion SSH réussie sur 24 heures dont le compte n'est ni yusei (admin) ni deploy (CI). Sur ce serveur, root est interdit en SSH : une connexion root devrait donc être impossible aujourd'hui.",
+    timeline: [
+      { t: "01:23 → 01:50", e: "4 connexions root acceptées par clé, depuis mon adresse personnelle (serveur tout juste créé)" },
+      { t: "01:54", e: "Première connexion de yusei, avec exactement la même clé : Ansible a créé l'admin, l'a testé, puis retiré les clés de root" },
+      { t: "Ensuite", e: "Plus aucune connexion root ; uniquement yusei (moi) et deploy (runners GitHub, toujours la même clé ci-deploy)" },
+      { t: "23:43", e: "Premier relevé du panneau : « 4 intrusions » affiché en rouge sur le site" },
+      { t: "23:59", e: "Enquête dans journalctl, verdict, libellé corrigé en « connexions inattendues »" },
+    ],
+    investigation: [
+      {
+        q: "Quelles connexions sont comptées ?",
+        a: "journalctl -u ssh --since -24h | grep Accepted. Quatre lignes « Accepted publickey for root », toutes entre 01:23 et 01:50, puis plus jamais.",
+      },
+      {
+        q: "Est-ce bien moi ?",
+        a: "Oui, deux preuves indépendantes. L'adresse source est mon adresse personnelle, celle de toutes mes connexions yusei. Et l'empreinte de la clé (SHA256:RRgN…) est identique à celle de mes connexions yusei : c'est ma clé, protégée par une phrase de passe.",
+      },
+      {
+        q: "Pourquoi root se connectait-il ?",
+        a: "C'est le bootstrap : sur un VPS neuf, seul root existe. Le premier passage Ansible se fait en root, crée l'admin, teste qu'il fonctionne, puis retire les clés de root. La dernière connexion root (01:50) précède de 4 minutes la première connexion yusei (01:54).",
+      },
+      {
+        q: "Et les connexions deploy depuis des adresses toutes différentes ?",
+        a: "Ce sont les runners hébergés de GitHub Actions, dont l'adresse change à chaque run. Ce qui ne change pas, c'est l'empreinte de la clé ci-deploy, et la commande forcée : cette clé ne sait que lancer deploy-site.",
+      },
+      {
+        q: "root peut-il encore entrer ?",
+        a: "Non : PermitRootLogin no, aucune clé autorisée pour root, et la CI d'infra-vps tente une connexion root à chaque push pour prouver qu'elle échoue.",
+      },
+    ],
+    mitre: [{ id: "T1078", name: "Valid Accounts", note: "Connexion avec un compte légitime : écartée, c'était l'administrateur" }],
+    actions: [
+      "Libellé « intrusions » en rouge remplacé par « connexions inattendues » en orange : une alerte est à analyser, pas un incident confirmé",
+      "Aucune action sur le serveur : root est déjà fermé, et le compteur retombe à 0 quand ces connexions sortent de la fenêtre de 24 heures",
+      "Piste : publier aussi l'heure de la dernière connexion inattendue, pour qu'un visiteur voie tout de suite qu'elle est ancienne",
+    ],
+    lesson:
+      "Un tableau de bord est un détecteur comme un autre : il peut se tromper, et ses mots comptent. On vérifie la source (adresse, empreinte de clé, chronologie) avant de conclure, et on choisit un vocabulaire qui ne crie pas à l'incident avant l'enquête.",
+  },
 ];

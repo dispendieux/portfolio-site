@@ -143,6 +143,53 @@ const en: Record<string, Text> = {
     lesson:
       "A compliance score is read line by line. Blindly fixing to push the number up can break a server; ignoring the number misses real holes. The right answer: triage, accept in writing, fix the rest.",
   },
+  "ir-004-connexions-root": {
+    title: "My own dashboard shows \"4 intrusions\": investigation",
+    date: "15 December 2026",
+    verdict: "False positive: server installation",
+    tags: ["sshd", "journalctl", "T1078", "Key fingerprint", "Tuning"],
+    summary:
+      "The first reading of this site's threat panel shows 4 successful logins with an account other than my admin or the CI. I find them in the SSH log: 4 root logins, made with my own key, from my own address, while installing the server, just before Ansible closed root. Verdict: false positive, and a chance to fix an over-alarming word.",
+    context:
+      "The panel counts every successful SSH login over 24 hours whose account is neither yusei (admin) nor deploy (CI). On this server root is forbidden over SSH, so a root login should be impossible today.",
+    timeline: [
+      { t: "01:23 → 01:50", e: "4 root logins accepted by key, from my personal address (server just created)" },
+      { t: "01:54", e: "First yusei login, with exactly the same key: Ansible created the admin, tested it, then removed root's keys" },
+      { t: "Afterwards", e: "No more root logins; only yusei (me) and deploy (GitHub runners, always the same ci-deploy key)" },
+      { t: "23:43", e: "First panel reading: \"4 intrusions\" shown in red on the site" },
+      { t: "23:59", e: "Investigation in journalctl, verdict, label changed to \"unexpected logins\"" },
+    ],
+    investigation: [
+      {
+        q: "Which logins are counted?",
+        a: "journalctl -u ssh --since -24h | grep Accepted. Four \"Accepted publickey for root\" lines, all between 01:23 and 01:50, then never again.",
+      },
+      {
+        q: "Was it really me?",
+        a: "Yes, two independent proofs. The source address is my personal address, the one of all my yusei logins. And the key fingerprint (SHA256:RRgN…) matches my yusei logins: it is my key, protected by a passphrase.",
+      },
+      {
+        q: "Why was root logging in?",
+        a: "That is the bootstrap: on a fresh VPS only root exists. The first Ansible run goes in as root, creates the admin, tests it, then removes root's keys. The last root login (01:50) comes 4 minutes before the first yusei login (01:54).",
+      },
+      {
+        q: "And the deploy logins from all different addresses?",
+        a: "Those are GitHub Actions hosted runners, whose address changes on every run. What does not change is the ci-deploy key fingerprint, and the forced command: that key can only run deploy-site.",
+      },
+      {
+        q: "Can root still get in?",
+        a: "No: PermitRootLogin no, no authorised key for root, and the infra-vps CI attempts a root login on every push to prove it fails.",
+      },
+    ],
+    mitre: [{ id: "T1078", name: "Valid Accounts", note: "Login with a legitimate account: ruled out, it was the administrator" }],
+    actions: [
+      "Red \"intrusions\" label replaced by orange \"unexpected logins\": an alert is something to analyse, not a confirmed incident",
+      "No action on the server: root is already closed, and the counter drops to 0 once these logins leave the 24-hour window",
+      "Next step: also publish the time of the last unexpected login, so a visitor immediately sees it is old",
+    ],
+    lesson:
+      "A dashboard is a detector like any other: it can be wrong, and its words matter. Check the source (address, key fingerprint, timeline) before concluding, and pick a vocabulary that does not cry incident before the investigation.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));
