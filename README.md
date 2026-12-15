@@ -1,6 +1,6 @@
 # portfolio-site
 
-Le site portfolio de **Yusei** : un « poste SOC » sombre et néon qui présente mes projets DevSecOps comme des dossiers d'enquête.
+Le site portfolio : un « poste SOC » sombre et néon qui présente mes projets DevSecOps comme des dossiers d'enquête.
 
 ## Ce qui le rend différent
 
