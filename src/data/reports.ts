@@ -1,0 +1,169 @@
+// Rapports d'analyse rédigés à partir des vraies alertes Wazuh du serveur de ce site.
+// Heures en heure de Paris. Aucune adresse interne du lab n'est publiée.
+
+export type Report = {
+  slug: string;
+  id: string;
+  title: string;
+  date: string;
+  severity: "info" | "faible" | "moyenne" | "élevée";
+  verdict: string;
+  tags: string[];
+  summary: string;
+  context: string;
+  timeline: { t: string; e: string }[];
+  investigation: { q: string; a: string }[];
+  mitre: { id: string; name: string; note: string }[];
+  actions: string[];
+  lesson: string;
+};
+
+export const reports: Report[] = [
+  {
+    slug: "ir-001-mode-promiscuite",
+    id: "IR-001",
+    title: "16 alertes de niveau 10 « mode promiscuité » : un attaquant qui écoute le réseau ?",
+    date: "15 décembre 2026",
+    severity: "info",
+    verdict: "Faux positif : déploiements du site",
+    tags: ["Wazuh 80710", "auditd", "Docker", "Corrélation CI", "Tuning"],
+    summary:
+      "Seize alertes de niveau 10, les plus graves de la journée, signalent une interface réseau passée en mode promiscuité. Elles tombent toutes au moment exact où ma CI déploie le site : Docker recrée le conteneur et branche une nouvelle interface virtuelle. Verdict : faux positif. La correction : une règle locale qui le fait taire sans aveugler la détection d'une vraie écoute.",
+    context:
+      "Une interface en mode promiscuité accepte tous les paquets qui passent, pas seulement ceux qui lui sont destinés. C'est ce que fait un outil d'écoute comme tcpdump : MITRE le classe en T1040 (Network Sniffing). Sur un serveur web, ce n'est pas censé arriver, d'où le niveau 10 de Wazuh.",
+    timeline: [
+      { t: "05:15", e: "Connexion SSH (×3), premier sudo du compte (5403), 2 alertes 80710, fin de session 15 s plus tard" },
+      { t: "07:24", e: "Même séquence : SSH, sudo vers root, 2 alertes 80710, déconnexion" },
+      { t: "19:03 → 20:41", e: "Six fois la même séquence, à quelques minutes d'intervalle" },
+      { t: "Total", e: "8 séquences identiques, 16 alertes 80710, 0 action suspecte entre la connexion et la déconnexion" },
+    ],
+    investigation: [
+      {
+        q: "Est-ce une vraie session humaine ?",
+        a: "Non. Chaque séquence dure environ 15 secondes et suit exactement le même ordre : authentification par clé, sudo vers root, interface en promiscuité, déconnexion. Un humain ne fait pas huit fois la même chose à la seconde près.",
+      },
+      {
+        q: "Qui se connecte ?",
+        a: "J'ai comparé les heures avec l'historique GitHub Actions de portfolio-site (en UTC, donc une heure de moins). Les 8 séquences tombent 2 à 3 minutes après le lancement d'un run de CI : 04:13, 06:21 (rebuild quotidien), 18:01, 18:05, 18:45, 18:57, 19:07 et 19:39 UTC. C'est le job de déploiement, qui se connecte avec le compte deploy.",
+      },
+      {
+        q: "Pourquoi un sudo vers root ?",
+        a: "Par conception : la clé de déploiement est bridée par une commande forcée. Elle ne peut lancer qu'un seul script, deploy-site, via sudo. Ce script vérifie la signature de l'image, puis recrée le conteneur.",
+      },
+      {
+        q: "Pourquoi le mode promiscuité ?",
+        a: "Quand Docker recrée le conteneur, il crée une interface virtuelle (veth) et la branche sur son pont réseau. Le noyau passe alors cette interface en mode promiscuité, ce qui est normal pour un port de pont, et l'audit du noyau le signale. Il y a deux événements par déploiement : l'interface du nouveau conteneur qui arrive et celle de l'ancien qui part.",
+      },
+      {
+        q: "Faut-il simplement désactiver la règle ?",
+        a: "Non. Une vraie écoute sur l'interface publique ou sur le tunnel du SOC doit rester une alerte de niveau 10. Je ne baisse le niveau que pour les interfaces dont le nom commence par veth, c'est-à-dire celles de Docker.",
+      },
+    ],
+    mitre: [
+      { id: "T1040", name: "Network Sniffing", note: "Technique visée par la règle 80710, écartée ici" },
+    ],
+    actions: [
+      "Règle locale sur le manager : enfant de 80710, niveau 3 si l'interface s'appelle veth*, niveau 10 conservé pour toutes les autres",
+      "Test de la règle avec wazuh-logtest sur un vrai événement, avant et après",
+      "Piste suivante : une règle qui corrèle les déploiements (connexion du compte deploy, puis sudo deploy-site) pour les étiqueter automatiquement",
+    ],
+    lesson:
+      "Une alerte grave n'est pas forcément un incident : il faut la relier à ce qui se passait réellement à ce moment-là. Et on règle un faux positif de façon chirurgicale, sans désactiver la détection.",
+  },
+  {
+    slug: "ir-002-bots-ssh",
+    id: "IR-002",
+    title: "33 tentatives SSH en une journée : le bruit de fond d'Internet",
+    date: "15 décembre 2026",
+    severity: "faible",
+    verdict: "Bruit de fond : contrôles efficaces",
+    tags: ["Wazuh 5718", "Wazuh 5710", "sshd", "fail2ban", "Force brute"],
+    summary:
+      "En une journée, des robots ont tenté 33 fois d'entrer par SSH : connexions en root, comptes inventés, connexions coupées net. Aucune n'a réussi, et aucune n'avait la moindre chance : le serveur n'accepte que les clés, et seulement pour un compte précis. Toutes les connexions réussies de la journée sont les miennes ou celles de ma CI.",
+    context:
+      "Toute adresse IP publique est scannée en permanence par des robots qui essaient des identifiants courants. Le serveur n'accepte que l'authentification par clé, root est interdit, et fail2ban bannit les adresses trop insistantes.",
+    timeline: [
+      { t: "05:16", e: "Première tentative, 5 minutes après l'installation de l'agent" },
+      { t: "05:16 → 19:17", e: "14 connexions avec un compte refusé (5718), 5 avec un compte inexistant (5710), 14 connexions coupées (5740/5762)" },
+      { t: "Rythme", e: "Une à trois tentatives par heure, jamais en rafale : des scans larges, pas une attaque ciblée" },
+      { t: "Bilan", e: "0 authentification réussie par un tiers, 0 alerte de force brute corrélée (5712/5720)" },
+    ],
+    investigation: [
+      {
+        q: "Une de ces tentatives a-t-elle réussi ?",
+        a: "Non. Les 25 authentifications réussies de la journée correspondent toutes à des événements connus : 24 aux 8 déploiements (voir IR-001) et 1 à mon passage Ansible pendant l'installation de l'agent.",
+      },
+      {
+        q: "Que cherchent ces robots ?",
+        a: "« Compte refusé » veut dire qu'ils essaient un compte qui existe mais n'a pas le droit de se connecter en SSH, typiquement root. « Compte inexistant » trahit un dictionnaire de noms courants. Les connexions coupées viennent de scanners qui relèvent la bannière SSH puis raccrochent.",
+      },
+      {
+        q: "Est-ce une attaque ciblée ?",
+        a: "Rien ne l'indique : peu d'essais, étalés sur la journée, avec des noms génériques. Une attaque ciblée viserait mon vrai compte d'administration, insisterait, ou passerait par le site web.",
+      },
+      {
+        q: "Pourquoi si peu de tentatives ?",
+        a: "fail2ban coupe l'accès aux adresses insistantes, donc Wazuh ne voit que les premiers essais de chaque robot. Sans l'authentification par mot de passe, ces essais sont de toute façon voués à l'échec.",
+      },
+    ],
+    mitre: [
+      { id: "T1110.001", name: "Brute Force : Password Guessing", note: "Comptes root et noms courants" },
+      { id: "T1595", name: "Active Scanning", note: "Connexions ouvertes puis coupées pour lire la bannière" },
+    ],
+    actions: [
+      "Aucune action d'urgence : les contrôles ont fonctionné",
+      "Superviser le vrai signal d'alarme : une authentification réussie hors des comptes et des heures attendus",
+      "Ajouter les journaux de bannissement de fail2ban à un tableau de bord Wazuh pour voir ce que la barrière arrête avant le SIEM",
+    ],
+    lesson:
+      "Savoir reconnaître le bruit, c'est la moitié du métier d'analyste. Ce qui compte ici, ce n'est pas qu'on frappe à la porte, c'est de vérifier qu'aucune porte ne s'est ouverte.",
+  },
+  {
+    slug: "ir-003-audit-cis",
+    id: "IR-003",
+    title: "Audit CIS Debian 13 : 50 % de conformité, et pourquoi ce chiffre ment un peu",
+    date: "15 décembre 2026",
+    severity: "moyenne",
+    verdict: "Écarts de conformité : plan d'action",
+    tags: ["Wazuh SCA", "CIS Benchmark", "Durcissement", "Gestion du risque"],
+    summary:
+      "À sa connexion, l'agent a passé le serveur au crible du référentiel CIS Debian 13 : 100 contrôles réussis, 99 échoués et 8 non applicables, soit 50 %. Une partie des échecs ne s'applique pas à mon architecture, une autre relève d'un risque accepté et documenté. Il reste une vraie liste de corrections, que je classe par priorité.",
+    context:
+      "Le CIS Benchmark est un référentiel de durcissement reconnu. Le module SCA de Wazuh le vérifie automatiquement. C'est un outil d'audit : son score est un point de départ, pas un verdict.",
+    timeline: [
+      { t: "05:11", e: "Connexion de l'agent, audit SCA lancé dans la foulée" },
+      { t: "Résultat", e: "100 réussis (19008), 99 échoués (19007), 8 non applicables (19009)" },
+      { t: "Déjà conforme", e: "Root interdit en SSH, pas de mot de passe vide, ciphers et MACs SSH, pare-feu nftables actif, aucun service inutile" },
+    ],
+    investigation: [
+      {
+        q: "Tous les échecs sont-ils de vrais problèmes ?",
+        a: "Non. Le référentiel propose trois pare-feu au choix (ufw, nftables ou iptables) et vérifie les trois : j'utilise nftables, donc les contrôles ufw et iptables échouent mécaniquement. Ce ne sont pas des failles.",
+      },
+      {
+        q: "Lesquels j'accepte en connaissance de cause ?",
+        a: "Les partitions séparées pour /var, /home ou /tmp : un VPS à disque unique ne les a pas, et les recréer coûte plus que le gain. Les politiques de mot de passe (longueur, expiration, historique) : aucun compte ne se connecte par mot de passe, seule la clé est acceptée. Le mot de passe du chargeur de démarrage : seul l'hébergeur a accès à la console.",
+      },
+      {
+        q: "Et le sudo sans mot de passe ?",
+        a: "C'est un vrai écart (« users must provide password for privilege escalation »). Il est compensé par une clé SSH protégée par une phrase de passe et par la journalisation de chaque sudo dans Wazuh, mais je le garde comme risque à réduire.",
+      },
+      {
+        q: "Qu'est-ce qui mérite d'être corrigé ?",
+        a: "La journalisation d'audit : auditd n'est pas installé et ses règles CIS (sudoers, modules du noyau, modification des utilisateurs) manquent. Ensuite, l'intégrité des fichiers avec AIDE, puis quelques réglages SSH (MaxStartups, DisableForwarding, bannière) et su réservé à un groupe.",
+      },
+    ],
+    mitre: [
+      { id: "M1028", name: "Operating System Configuration", note: "Mitigation ATT&CK couverte par le durcissement CIS" },
+      { id: "M1047", name: "Audit", note: "Le point le plus faible aujourd'hui : auditd et ses règles" },
+    ],
+    actions: [
+      "Priorité 1 : auditd et les règles CIS d'audit, ajoutés au rôle Ansible et testés en CI",
+      "Priorité 2 : AIDE pour l'intégrité des fichiers, avec un contrôle quotidien remonté dans Wazuh",
+      "Priorité 3 : réglages SSH restants et su limité au groupe d'administration",
+      "Documenter les risques acceptés (partitions, mots de passe, chargeur de démarrage) et relancer l'audit pour mesurer l'avant / après",
+    ],
+    lesson:
+      "Un score de conformité se lit ligne par ligne. Corriger aveuglément pour faire monter le chiffre peut casser un serveur ; ignorer le chiffre fait passer à côté de vrais trous. La bonne réponse : trier, accepter par écrit, corriger le reste.",
+  },
+];

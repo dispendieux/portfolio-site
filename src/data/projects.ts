@@ -155,6 +155,7 @@ export const projects: Project[] = [
       { choice: "Versions fixées, jamais latest", why: "« latest » pointait vers une version abandonnée : savoir exactement ce qui tourne, c'est la base." },
     ],
     proof: [
+      "Trois rapports d'analyse publiés sur ce site (/rapports), tirés des vraies alertes du serveur de production",
       "Sept incidents rencontrés et documentés : symptôme, hypothèse, vérification, correction, leçon",
       "Un mot de passe vu sur une capture d'écran : considéré compromis et changé aussitôt",
       "Scénarios prévus : scan réseau (T1046), force brute SSH et SMB (T1110), web shell (T1505.003), PowerShell encodé (T1059.001), compte admin créé (T1136.001)",

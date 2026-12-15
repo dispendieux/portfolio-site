@@ -1,0 +1,48 @@
+---
+import Base from "../../layouts/Base.astro";
+import { reports } from "../../data/reports";
+export function getStaticPaths() {
+  return reports.map((r) => ({ params: { slug: r.slug }, props: { r } }));
+}
+const { r } = Astro.props;
+---
+<Base title={`${r.id} — ${r.title}`} description={r.summary}>
+  <article class="case">
+    <p class="cmd">cat ~/soc/rapports/{r.id}.md</p>
+    <span class={`badge sev-${r.severity}`}>{r.verdict}</span>
+    <h1>{r.id}</h1>
+    <p class="subtitle">{r.title}</p>
+    <dl class="meta">
+      <div><dt>date</dt><dd>{r.date}</dd></div>
+      <div><dt>sévérité</dt><dd class={`sev-${r.severity}`}>{r.severity}</dd></div>
+      <div><dt>source</dt><dd>Wazuh · agent yusei-web-01</dd></div>
+    </dl>
+    <ul class="tags">{r.tags.map((t) => <li>{t}</li>)}</ul>
+
+    <h2>Résumé</h2>
+    <p>{r.summary}</p>
+
+    <h2>Contexte</h2>
+    <p>{r.context}</p>
+
+    <h2>Chronologie</h2>
+    <div class="panel"><table>
+      <thead><tr><th scope="col">Heure (Paris)</th><th scope="col">Événement</th></tr></thead>
+      <tbody>{r.timeline.map((x) => <tr><td class="ok">{x.t}</td><td>{x.e}</td></tr>)}</tbody>
+    </table></div>
+
+    <h2>Analyse</h2>
+    <div class="decisions">{r.investigation.map((x) => <div><b>{x.q}</b><span class="dim">{x.a}</span></div>)}</div>
+
+    <h2>MITRE ATT&CK</h2>
+    <ul>{r.mitre.map((m) => <li><code>{m.id}</code> {m.name} <span class="dim">· {m.note}</span></li>)}</ul>
+
+    <h2>Actions</h2>
+    <ul>{r.actions.map((a) => <li>{a}</li>)}</ul>
+
+    <h2>Leçon</h2>
+    <p>{r.lesson}</p>
+
+    <p class="cta"><a class="btn ghost" href="/rapports/">← tous les rapports</a><a class="btn ghost" href="/projets/homelab-soc/">le homelab SOC</a></p>
+  </article>
+</Base>

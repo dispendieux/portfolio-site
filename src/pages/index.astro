@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { projects } from "../data/projects";
 import { getPosture } from "../data/posture";
+import { reports } from "../data/reports";
 const posture = await getPosture();
 const cls = (s: string) => "st-" + s.replace(/\s+/g, "-");
 ---
@@ -38,6 +39,21 @@ const cls = (s: string) => "st-" + s.replace(/\s+/g, "-");
           <h3>{p.name}</h3>
           <p>{p.tagline}</p>
           <ul class="tags">{p.tags.map((t) => <li>{t}</li>)}</ul>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section id="rapports" aria-labelledby="t-rapports">
+    <p class="cmd">ls ~/soc/rapports</p>
+    <h2 id="t-rapports">Rapports SOC</h2>
+    <p class="lead">Ce serveur est surveillé par mon SIEM Wazuh. Je trie ses vraies alertes et je les documente comme en SOC : chronologie, analyse, MITRE ATT&CK, actions.</p>
+    <div class="grid">
+      {reports.map((r) => (
+        <a class="card" href={`/rapports/${r.slug}/`}>
+          <span class={`badge sev-${r.severity}`}>{r.id} · {r.verdict}</span>
+          <h3>{r.title}</h3>
+          <ul class="tags">{r.tags.slice(0, 3).map((t) => <li>{t}</li>)}</ul>
         </a>
       ))}
     </div>
