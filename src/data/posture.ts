@@ -22,6 +22,7 @@ async function getJson(url: string): Promise<any | null> {
 export async function getPosture(): Promise<{ rows: Posture[]; at: string }> {
   const rows: Posture[] = [];
   for (const p of projects) {
+    // Dernier run TERMINÉ : sinon ce dépôt se verrait toujours « en cours » pendant sa propre construction.
     // Projet sans code public (ex. vpn-lab) : on le dit, plutôt que d'afficher un faux état.
     if (!p.repo) {
       rows.push({ name: p.name, ci: "hors GitHub", updated: "—" });
@@ -33,7 +34,7 @@ export async function getPosture(): Promise<{ rows: Posture[]; at: string }> {
       continue;
     }
     const runs = await getJson(
-      `https://api.github.com/repos/${OWNER}/${p.slug}/actions/runs?branch=${repo.default_branch}&per_page=1`,
+      `https://api.github.com/repos/${OWNER}/${p.slug}/actions/runs?branch=${repo.default_branch}&status=completed&per_page=1`,
     );
     const run = runs?.workflow_runs?.[0];
     const ci = !run ? "indisponible" : run.status !== "completed" ? "en cours" : run.conclusion === "success" ? "vert" : "rouge";
