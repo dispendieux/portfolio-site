@@ -51,9 +51,9 @@ export const tactics: Tactic[] = [
       {
         id: "T1190",
         name: "Exploit Public-Facing Application",
-        status: "bloque",
-        how: { fr: "Site statique sans JavaScript, CSP stricte, attaqué par OWASP ZAP à chaque déploiement ; journaux Caddy collectés", en: "Static site with no JavaScript, strict CSP, attacked by OWASP ZAP on every deploy; Caddy logs collected" },
-        href: "/projets/portfolio-site/",
+        status: "teste",
+        how: { fr: "Homelab (IR-008) : injection SQL détectée nativement (31106) puis priorisée par la règle 100130 (niveau 10). En production : prévenue (site statique sans base, CSP stricte, ZAP à chaque déploiement)", en: "Homelab (IR-008): SQL injection natively detected (31106) then prioritised by rule 100130 (level 10). In production: prevented (static site with no database, strict CSP, ZAP on every deploy)" },
+        href: "/rapports/ir-008-injection-sql-homelab/",
       },
       {
         id: "T1195.002",

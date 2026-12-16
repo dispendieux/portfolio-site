@@ -347,6 +347,52 @@ const en: Record<string, Text> = {
     lesson:
       "Successful attacks are often the quietest: a detector tuned on errors misses what works. And every expression engine has its own rules: what is true in classic regex can be false in Wazuh. Always test your expression before trusting it.",
   },
+  "ir-008-injection-sql-homelab": {
+    title: "Scenario S4: SQL injection, this time Wazuh sees the attack on its own",
+    date: "16 December 2026",
+    verdict: "Exercise: detected natively, then prioritised",
+    tags: ["Homelab", "Purple team", "SQL injection", "T1190", "Built-in rules", "Tuning"],
+    summary:
+      "Fourth scenario: from Kali, I inject SQL into a DVWA field to force the database to hand over data. Sharp contrast with the earlier scenarios: this time Wazuh's shipped rules detect the attack on their own, and even flag that it succeeded (code 200). The only flaw: level 6, too quiet for a password theft. I add a rule that raises a successful web attack to level 10.",
+    context:
+      "A SQL injection slips code into a database query through a poorly filtered field. MITRE files it under T1190 (Exploit Public-Facing Application). On my production site this technique is prevented upstream (static site with no database, strict CSP, ZAP test on every deploy). Here I deliberately attack a vulnerable application to observe detection, not prevention.",
+    timeline: [
+      { t: "20:21:13", e: "Two injections from Kali: 1' OR '1'='1 (bypass) and UNION SELECT user,password FROM users (data theft). Code 200" },
+      { t: "20:21:15", e: "Wazuh detects on its own: built-in rule 31106 \"A web attack returned code 200 (success)\", level 6" },
+      { t: "20:24", e: "Finding: the signature is recognised, but level 6 is too low for an attack that succeeds in stealing data" },
+      { t: "20:25", e: "Rule 100130 added: a successful web attack (31106) is raised to level 10" },
+      { t: "20:26:37", e: "Injection replayed: 31106 (level 6) then 100130 \"Successful web attack: probable SQL injection\", level 10" },
+    ],
+    investigation: [
+      {
+        q: "Why does Wazuh detect it on its own this time?",
+        a: "Because SQL injections have very well-known signatures (quotes, UNION SELECT, OR 1=1...). Wazuh ships with web rules that spot them in the URL. Yesterday's web shell looked like a normal request: no signature, so no native detection. That is the difference between a noisy attack and a stealthy one.",
+      },
+      {
+        q: "What exactly does rule 31106 mean?",
+        a: "It is a native correlation rule: a web attack signature (injection, XSS...) followed by a \"200 OK\" response. In other words, the attack was not merely attempted, it succeeded. That is valuable: a blocked attempt (403/404) is less urgent than an attack returning data.",
+      },
+      {
+        q: "Why add a rule if Wazuh already detects it?",
+        a: "Because detecting is not enough: you must prioritise. Level 6 drowns in the dashboard. A successful SQL injection must stand out. As in my other scenarios, I treat an attack's success as its own event: rule 100130 raises it to level 10.",
+      },
+      {
+        q: "Is it the same logic as for brute force?",
+        a: "Yes, it is a thread running through my custom rules: tell the attempt from the success. SSH login after brute force (level 12), web shell executed (level 12), SQL injection succeeded (level 10). A SOC flooded with attempts must save its strong alerts for what actually worked.",
+      },
+    ],
+    mitre: [
+      { id: "T1190", name: "Exploit Public-Facing Application", note: "SQL injection: detected natively, priority raised; prevented in production" },
+    ],
+    actions: [
+      "Done: rule 100130 (successful web attack -> level 10), verified by replaying the injection",
+      "Positive finding: Wazuh's built-in rules cover known web signatures (SQLi, XSS), unlike the web shell which needs a custom rule",
+      "Fix on the victim (outside the exercise): prepared (parameterised) queries, least-privilege database account, web application firewall (WAF)",
+      "Next: correlate a successful injection (100130) with a spike in response volume, a sign of mass data extraction",
+    ],
+    lesson:
+      "Not all attacks are equal before detection: the best-known are caught out of the box, the stealthiest demand custom rules. And detecting is only half the job: you still have to prioritise so the alert that matters does not drown.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));

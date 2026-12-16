@@ -385,4 +385,53 @@ export const reports: Report[] = [
     lesson:
       "Les attaques réussies sont souvent les plus silencieuses : un détecteur réglé sur les erreurs rate ce qui marche. Et chaque moteur d'expressions a ses règles : ce qui est vrai en regex classique peut être faux dans Wazuh. On teste toujours son expression avant de lui faire confiance.",
   },
+  {
+    slug: "ir-008-injection-sql-homelab",
+    id: "IR-008",
+    title: "Scénario S4 : injection SQL, cette fois Wazuh voit l'attaque tout seul",
+    date: "16 décembre 2026",
+    severity: "élevée",
+    verdict: "Exercice : détecté nativement, puis priorisé",
+    tags: ["Homelab", "Purple team", "Injection SQL", "T1190", "Règles natives", "Tuning"],
+    summary:
+      "Quatrième scénario : depuis Kali, j'injecte du SQL dans un champ de DVWA pour forcer la base à me livrer des données. Contraste net avec les scénarios précédents : cette fois, les règles livrées avec Wazuh détectent l'attaque toutes seules, et signalent même qu'elle a réussi (code 200). Le seul défaut : un niveau 6, trop discret pour un vol de mots de passe. J'ajoute une règle qui fait monter une attaque web réussie au niveau 10.",
+    context:
+      "Une injection SQL glisse du code dans une requête à la base de données via un champ mal filtré. MITRE la range en T1190 (Exploit Public-Facing Application). Sur mon site de production, cette technique est prévenue en amont (site statique sans base, CSP stricte, test ZAP à chaque déploiement). Ici, j'attaque volontairement une application vulnérable pour observer la détection, pas la prévention.",
+    timeline: [
+      { t: "20:21:13", e: "Deux injections depuis Kali : 1' OR '1'='1 (contournement) et UNION SELECT user,password FROM users (vol de données). Code 200" },
+      { t: "20:21:15", e: "Wazuh détecte seul : règle native 31106 « A web attack returned code 200 (success) », niveau 6" },
+      { t: "20:24", e: "Constat : la signature est reconnue, mais le niveau 6 est trop bas pour une attaque qui réussit à voler des données" },
+      { t: "20:25", e: "Règle 100130 ajoutée : une attaque web réussie (31106) est remontée au niveau 10" },
+      { t: "20:26:37", e: "Injection rejouée : 31106 (niveau 6) puis 100130 « Attaque web réussie : injection SQL probable », niveau 10" },
+    ],
+    investigation: [
+      {
+        q: "Pourquoi Wazuh détecte-t-il seul cette fois ?",
+        a: "Parce que les injections SQL ont des signatures très connues (apostrophes, UNION SELECT, OR 1=1…). Wazuh est livré avec des règles web qui les repèrent dans l'URL. Mon web shell d'hier, lui, ressemblait à une requête normale : aucune signature, donc aucune détection native. C'est la différence entre une attaque bruyante et une attaque furtive.",
+      },
+      {
+        q: "Que signifie exactement la règle 31106 ?",
+        a: "C'est une règle de corrélation native : une signature d'attaque web (injection, XSS…) suivie d'une réponse « 200 OK ». Autrement dit, l'attaque n'a pas seulement été tentée, elle a abouti. C'est une information précieuse : une tentative bloquée (403/404) est moins urgente qu'une attaque qui renvoie des données.",
+      },
+      {
+        q: "Pourquoi ajouter une règle si Wazuh détecte déjà ?",
+        a: "Parce que détecter ne suffit pas : il faut prioriser. Un niveau 6 se noie dans le tableau de bord. Une injection SQL qui réussit doit sauter aux yeux. Comme pour mes autres scénarios, je traite le succès d'une attaque comme un événement à part : la règle 100130 le remonte au niveau 10.",
+      },
+      {
+        q: "Est-ce la même logique que pour la force brute ?",
+        a: "Oui, c'est un fil conducteur de mes règles maison : distinguer la tentative du succès. SSH réussi après force brute (niveau 12), web shell exécuté (niveau 12), injection SQL aboutie (niveau 10). Un SOC noyé sous les tentatives doit garder ses alertes fortes pour ce qui a vraiment fonctionné.",
+      },
+    ],
+    mitre: [
+      { id: "T1190", name: "Exploit Public-Facing Application", note: "Injection SQL : détectée nativement, priorité relevée ; prévenue en production" },
+    ],
+    actions: [
+      "Fait : règle 100130 (attaque web réussie → niveau 10), vérifiée en rejouant l'injection",
+      "Constat positif : les règles natives de Wazuh couvrent les signatures web connues (SQLi, XSS), contrairement au web shell qui exige une règle sur mesure",
+      "Correction côté victime (hors exercice) : requêtes préparées (paramétrées), compte de base aux droits minimaux, pare-feu applicatif (WAF)",
+      "Piste : corréler une injection réussie (100130) avec un pic de volume de réponse, signe d'une extraction massive de données",
+    ],
+    lesson:
+      "Toutes les attaques ne sont pas égales devant la détection : les plus connues sont attrapées d'office, les plus furtives demandent des règles sur mesure. Et détecter n'est que la moitié du travail : encore faut-il prioriser pour que l'alerte qui compte ne se noie pas.",
+  },
 ];
