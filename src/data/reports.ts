@@ -434,4 +434,52 @@ export const reports: Report[] = [
     lesson:
       "Toutes les attaques ne sont pas égales devant la détection : les plus connues sont attrapées d'office, les plus furtives demandent des règles sur mesure. Et détecter n'est que la moitié du travail : encore faut-il prioriser pour que l'alerte qui compte ne se noie pas.",
   },
+  {
+    slug: "ir-009-xss-homelab",
+    id: "IR-009",
+    title: "Scénario S5 : XSS, et une règle qui couvre déjà toute une famille d'attaques",
+    date: "16 décembre 2026",
+    severity: "moyenne",
+    verdict: "Exercice : couvert par une règle existante",
+    tags: ["Homelab", "Purple team", "XSS", "T1059.007", "Réutilisation", "Tuning"],
+    summary:
+      "Cinquième scénario : j'injecte du code côté navigateur (XSS) dans DVWA, dont une variante qui vole le cookie de session d'une victime. Belle surprise côté défense : la règle maison écrite pour l'injection SQL (100130) a attrapé le XSS sans rien changer. La signature est différente, mais la logique est la même : une attaque web qui réussit. J'en profite pour corriger le libellé de la règle, trop centré sur le SQL.",
+    context:
+      "Le Cross-Site Scripting (XSS) injecte du code qui s'exécutera dans le navigateur d'une autre personne : vol de session, actions à sa place, redirection. MITRE le rattache à T1059.007 (Command and Scripting Interpreter : JavaScript). Comme l'injection SQL, c'est une attaque sur une application exposée, avec une signature reconnaissable (une balise de script dans l'URL).",
+    timeline: [
+      { t: "20:44:17", e: "Deux XSS depuis Kali : un simple (alert) et un vol de cookie qui renvoie la session vers l'attaquant. Code 200" },
+      { t: "20:44:17 → 20:44:19", e: "Wazuh : signature XSS reconnue (31105), attaque réussie (31106), puis ma règle 100130 au niveau 10, deux fois" },
+      { t: "20:50", e: "Constat : 100130 a fonctionné, mais son libellé dit « injection SQL » alors qu'il s'agit d'un XSS. À corriger" },
+      { t: "20:52", e: "Libellé de 100130 élargi : « attaque web réussie (injection SQL ou XSS) », pour coller à tout ce que la règle couvre" },
+    ],
+    investigation: [
+      {
+        q: "Pourquoi n'ai-je pas eu à écrire une nouvelle règle ?",
+        a: "Parce que ma règle 100130 ne vise pas une attaque précise, mais un résultat : une attaque web (quelle qu'elle soit) qui renvoie « 200 OK ». Wazuh reconnaît nativement les signatures SQLi et XSS (règles 31103 et 31105) et les regroupe quand elles réussissent (31106). Ma règle s'appuie sur ce regroupement : elle couvre donc d'un coup toute la famille des injections web connues.",
+      },
+      {
+        q: "Qu'est-ce que ça m'apprend sur la conception de règles ?",
+        a: "Qu'une bonne règle vise un comportement, pas une signature. Si j'avais écrit « détecter UNION SELECT », il m'aurait fallu une règle par attaque. En visant « une attaque web qui aboutit », une seule règle couvre SQLi, XSS et les prochaines. Moins de règles, moins d'angles morts, moins d'entretien.",
+      },
+      {
+        q: "Le vol de cookie a-t-il vraiment fonctionné ?",
+        a: "Dans ce test, non : j'étais à la fois l'attaquant et la victime, et aucun navigateur tiers n'a chargé la page piégée. Mais la détection ne dépend pas de ça : Wazuh voit l'injection dès qu'elle est servie. C'est l'intérêt de surveiller le serveur plutôt que d'attendre qu'une victime tombe dans le piège.",
+      },
+      {
+        q: "Qu'ai-je corrigé ?",
+        a: "Uniquement le texte de l'alerte. La règle attrapait bien le XSS, mais affichait « injection SQL probable », ce qui aurait trompé un analyste. Je l'ai élargi en « attaque web réussie (injection SQL ou XSS) ». Une alerte doit décrire ce qu'elle voit, sans sur-interpréter.",
+      },
+    ],
+    mitre: [
+      { id: "T1059.007", name: "JavaScript", note: "XSS réfléchi, dont un vol de cookie : détecté par la règle web réussie 100130" },
+    ],
+    actions: [
+      "Constat : le XSS est couvert par la règle 100130 existante, sans modification de logique",
+      "Fait : libellé de 100130 élargi (« injection SQL ou XSS ») pour décrire fidèlement ce que la règle détecte",
+      "Correction côté victime (hors exercice) : échapper les sorties, en-tête Content-Security-Policy, cookie de session en HttpOnly (illisible par le script)",
+      "Piste : règle dédiée au XSS stocké (persistant), plus grave car il frappe chaque visiteur sans nouvelle action de l'attaquant",
+    ],
+    lesson:
+      "Les meilleures règles visent un comportement, pas une signature : « une attaque web qui réussit » couvre d'un coup une famille entière, là où une règle par payload multiplie le travail et les trous. Et une alerte ne doit annoncer que ce qu'elle a vraiment vu.",
+  },
 ];

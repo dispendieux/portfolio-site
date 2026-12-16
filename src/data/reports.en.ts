@@ -393,6 +393,51 @@ const en: Record<string, Text> = {
     lesson:
       "Not all attacks are equal before detection: the best-known are caught out of the box, the stealthiest demand custom rules. And detecting is only half the job: you still have to prioritise so the alert that matters does not drown.",
   },
+  "ir-009-xss-homelab": {
+    title: "Scenario S5: XSS, and a rule that already covers a whole family of attacks",
+    date: "16 December 2026",
+    verdict: "Exercise: covered by an existing rule",
+    tags: ["Homelab", "Purple team", "XSS", "T1059.007", "Reuse", "Tuning"],
+    summary:
+      "Fifth scenario: I inject browser-side code (XSS) into DVWA, including a variant that steals a victim's session cookie. Nice surprise on the defence side: the custom rule written for SQL injection (100130) caught the XSS with no change. The signature differs, but the logic is the same: a web attack that succeeds. I take the chance to fix the rule's label, too focused on SQL.",
+    context:
+      "Cross-Site Scripting (XSS) injects code that will run in another person's browser: session theft, actions in their name, redirection. MITRE ties it to T1059.007 (Command and Scripting Interpreter: JavaScript). Like SQL injection, it is an attack on an exposed application, with a recognisable signature (a script tag in the URL).",
+    timeline: [
+      { t: "20:44:17", e: "Two XSS from Kali: a simple one (alert) and a cookie theft that sends the session to the attacker. Code 200" },
+      { t: "20:44:17 -> 20:44:19", e: "Wazuh: XSS signature recognised (31105), attack succeeded (31106), then my rule 100130 at level 10, twice" },
+      { t: "20:50", e: "Finding: 100130 worked, but its label says \"SQL injection\" while this is XSS. To be fixed" },
+      { t: "20:52", e: "100130's label broadened: \"successful web attack (SQL injection or XSS)\", to match everything the rule covers" },
+    ],
+    investigation: [
+      {
+        q: "Why didn't I have to write a new rule?",
+        a: "Because my rule 100130 does not target a specific attack, but an outcome: a web attack (whatever it is) returning \"200 OK\". Wazuh natively recognises SQLi and XSS signatures (rules 31103 and 31105) and groups them when they succeed (31106). My rule relies on that grouping: it therefore covers the whole family of known web injections at once.",
+      },
+      {
+        q: "What does that teach me about rule design?",
+        a: "That a good rule targets a behaviour, not a signature. Had I written \"detect UNION SELECT\", I would need one rule per attack. By targeting \"a web attack that succeeds\", a single rule covers SQLi, XSS and the next ones. Fewer rules, fewer blind spots, less maintenance.",
+      },
+      {
+        q: "Did the cookie theft really work?",
+        a: "In this test, no: I was both attacker and victim, and no third-party browser loaded the trapped page. But detection does not depend on that: Wazuh sees the injection as soon as it is served. That is the value of watching the server rather than waiting for a victim to fall into the trap.",
+      },
+      {
+        q: "What did I fix?",
+        a: "Only the alert text. The rule did catch the XSS, but displayed \"probable SQL injection\", which would mislead an analyst. I broadened it to \"successful web attack (SQL injection or XSS)\". An alert must describe what it sees, without over-interpreting.",
+      },
+    ],
+    mitre: [
+      { id: "T1059.007", name: "JavaScript", note: "Reflected XSS, including a cookie theft: caught by the successful-web-attack rule 100130" },
+    ],
+    actions: [
+      "Finding: XSS is covered by the existing rule 100130, with no change in logic",
+      "Done: 100130's label broadened (\"SQL injection or XSS\") to faithfully describe what the rule detects",
+      "Fix on the victim (outside the exercise): escape output, Content-Security-Policy header, session cookie set HttpOnly (unreadable by script)",
+      "Next: a dedicated rule for stored (persistent) XSS, more severe because it hits every visitor without a new action from the attacker",
+    ],
+    lesson:
+      "The best rules target a behaviour, not a signature: \"a web attack that succeeds\" covers a whole family at once, where one rule per payload multiplies work and gaps. And an alert must announce only what it actually saw.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));

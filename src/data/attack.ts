@@ -75,6 +75,13 @@ export const tactics: Tactic[] = [
         how: { fr: "Scénario homelab : PowerShell encodé sur une victime Windows avec Sysmon", en: "Homelab scenario: encoded PowerShell on a Windows victim with Sysmon" },
         href: "/projets/homelab-soc/",
       },
+      {
+        id: "T1059.007",
+        name: "JavaScript",
+        status: "teste",
+        how: { fr: "XSS réfléchi (dont vol de cookie) sur DVWA ; détecté par la règle web réussie 100130 (niveau 10)", en: "Reflected XSS (incl. cookie theft) on DVWA; caught by the successful-web-attack rule 100130 (level 10)" },
+        href: "/rapports/ir-009-xss-homelab/",
+      },
     ],
   },
   {
