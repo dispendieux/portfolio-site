@@ -244,6 +244,58 @@ const en: Record<string, Text> = {
     lesson:
       "A SIEM only sees what you make it read, and classifies a lot as \"normal\". Replaying an attack against yourself is the only way to know what you really miss. And a hypothesis gets tested (wazuh-logtest) before it is written into a report.",
   },
+  "ir-006-force-brute-ssh-homelab": {
+    title: "Scenario S2: SSH brute force, from attempt to compromise",
+    date: "16 December 2026",
+    verdict: "Exercise: full attack chain detected",
+    tags: ["Homelab", "Purple team", "hydra", "T1110.001", "Correlation", "Custom rule"],
+    summary:
+      "Second scenario: from Kali, I brute-force the weak \"stagiaire\" account on the DVWA victim, and I succeed. The most ordinary attack on the Internet, but the detection reveals a subtle trap: my compromise alert depended on another alert that completed too late. I fix the dependency order and get the full chain: brute force (level 10), then confirmed compromise (level 12).",
+    context:
+      "Brute force means trying one password after another until one works. MITRE classifies it as T1110.001 (Password Guessing). I have already seen it for real on my production server (IR-002), where it always fails. Here I deliberately create a victim with a weak password to observe what happens when the attack succeeds, and to check that my SOC can link the repeated failures to the takeover.",
+    timeline: [
+      { t: "01:07:56", e: "Kali launches hydra against stagiaire@victim, 6 passwords (5 wrong + the real one)" },
+      { t: "01:08:01", e: "hydra finds the password. Wazuh: a burst of failures (5760, 5503, 5557), all level 5 and isolated" },
+      { t: "01:10", e: "Finding: the built-in brute-force alert (5712) needs 8 failures, hydra made only 6. Nothing fires" },
+      { t: "01:11", e: "Rules 100112 (brute force, 5 failures / 60 s) and 100113 (compromise) added, attack replayed" },
+      { t: "01:11:27 → 01:11:29", e: "100112 fires (level 10), but 100113 does not: the success (01:11:27) comes 2 s before alert 100112 (01:11:29)" },
+      { t: "01:13", e: "100113 fixed: it relies on the raw failures (5760), not on 100112. Attack replayed" },
+      { t: "01:13:53", e: "100113 fires: \"COMPROMISE: successful login after brute force\", level 12" },
+    ],
+    investigation: [
+      {
+        q: "Why did the built-in alert say nothing?",
+        a: "Wazuh's rule 5712 (SSH brute force) waits for 8 close failures from the same source. My test produced only 6. As with the scan in scenario S1, the out-of-the-box detection misses a small attack: that is why you write rules fitted to your own context.",
+      },
+      {
+        q: "How to detect without waiting for 8 failures?",
+        a: "Rule 100112: 5 failures (5760) from the same IP within 60 seconds = brute force, level 10. A lower threshold catches the attack earlier, at the cost of a slightly higher false-positive risk, to be watched.",
+      },
+      {
+        q: "Why did the compromise alert fail at first?",
+        a: "That is today's lesson. I had made 100113 (compromise) depend on 100112 (brute force). But hydra succeeds on the last try: the successful login (5715) is recorded 2 seconds BEFORE the 100112 correlation completes. At the moment of success, the expected parent did not exist yet, so nothing fired.",
+      },
+      {
+        q: "What is the fix?",
+        a: "Make 100113 depend on raw events, not on another correlation. New version: \"a successful login (5715) while there were at least 5 failures (5760) from the same IP in the last 2 minutes\". The failures always come before the success: the ordering now works in my favour, and the alert fires reliably at level 12.",
+      },
+      {
+        q: "What makes alert 100113 valuable?",
+        a: "It does not report an attempt, but a success: the attacker got in. That is the kind of alert that should wake an analyst at night, whereas a thousand failures a day deserve only a dashboard. Telling noise from real incident is the whole job.",
+      },
+    ],
+    mitre: [
+      { id: "T1110.001", name: "Password Guessing", note: "Brute force then successful login: chain detected end to end" },
+    ],
+    actions: [
+      "Done: rule 100112 (5 failures / 60 s, level 10) and 100113 (success after brute force, level 12), verified by replaying the attack",
+      "Fixed: 100113 relies on raw events (5760), not on the 100112 correlation, because of event arrival order",
+      "Possible hardening on the victim (outside the exercise): fail2ban, mandatory SSH key, strong password, filtered port, as on my production server",
+      "Next: add an active response (automatic IP ban at level 10) to move from detection to reaction",
+    ],
+    lesson:
+      "A correlation rule depends on when each alert completes, not only on their logic. When an attack succeeds on its last try, the success can precede the alert meant to explain it. Rely on raw facts, and always verify by replaying.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));

@@ -141,8 +141,8 @@ export const tactics: Tactic[] = [
         id: "T1110.001",
         name: "Password Guessing",
         status: "teste",
-        how: { fr: "Wazuh 5710 / 5718 en production (IR-002) ; bannissement fail2ban prouvé à chaque CI d'infra-vps", en: "Wazuh 5710 / 5718 in production (IR-002); fail2ban ban proven on every infra-vps CI run" },
-        href: "/rapports/ir-002-bots-ssh/",
+        how: { fr: "Homelab (IR-006) : force brute hydra détectée par la règle 100112, puis compromission confirmée par 100113 (niveau 12). En production (IR-002) : Wazuh 5710/5718 + bannissement fail2ban", en: "Homelab (IR-006): hydra brute force caught by rule 100112, then compromise confirmed by 100113 (level 12). In production (IR-002): Wazuh 5710/5718 + fail2ban ban" },
+        href: "/rapports/ir-006-force-brute-ssh-homelab/",
       },
       {
         id: "T1552.001",

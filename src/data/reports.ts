@@ -276,4 +276,59 @@ export const reports: Report[] = [
     lesson:
       "Un SIEM ne voit que ce qu'on lui fait lire, et classe beaucoup de choses en « normal ». Rejouer une attaque contre soi-même est la seule façon de savoir ce qu'on rate vraiment. Et une hypothèse se teste (wazuh-logtest) avant d'être écrite dans un rapport.",
   },
+  {
+    slug: "ir-006-force-brute-ssh-homelab",
+    id: "IR-006",
+    title: "Scénario S2 : force brute SSH, de la tentative à la compromission",
+    date: "16 décembre 2026",
+    severity: "élevée",
+    verdict: "Exercice : chaîne d'attaque complète détectée",
+    tags: ["Homelab", "Purple team", "hydra", "T1110.001", "Corrélation", "Règle maison"],
+    summary:
+      "Deuxième scénario : depuis Kali, j'attaque en force brute le compte faible « stagiaire » de la victime DVWA, et je réussis. L'attaque la plus banale d'Internet, mais la détection révèle un piège subtil : mon alerte de compromission dépendait d'une autre alerte qui se terminait trop tard. Je corrige l'ordre des dépendances et j'obtiens la chaîne complète : force brute (niveau 10) puis compromission confirmée (niveau 12).",
+    context:
+      "La force brute consiste à essayer un mot de passe après l'autre jusqu'à tomber juste. MITRE la classe en T1110.001 (Password Guessing). Je l'ai déjà vue en vrai sur mon serveur de production (IR-002), où elle échoue toujours. Ici, je crée exprès une victime au mot de passe faible pour observer ce qui se passe quand l'attaque réussit, et pour vérifier que mon SOC sait relier l'échec répété à la prise de contrôle.",
+    timeline: [
+      { t: "01:07:56", e: "Kali lance hydra contre stagiaire@victime, 6 mots de passe (5 faux + le vrai)" },
+      { t: "01:08:01", e: "hydra trouve le mot de passe. Wazuh : rafale d'échecs (5760, 5503, 5557), tous niveau 5 et isolés" },
+      { t: "01:10", e: "Constat : l'alerte intégrée de force brute (5712) exige 8 échecs, hydra n'en a fait que 6. Rien ne sonne" },
+      { t: "01:11", e: "Règles 100112 (force brute, 5 échecs / 60 s) et 100113 (compromission) ajoutées, attaque rejouée" },
+      { t: "01:11:27 → 01:11:29", e: "100112 sonne (niveau 10), mais 100113 non : le succès (01:11:27) précède de 2 s l'alerte 100112 (01:11:29)" },
+      { t: "01:13", e: "100113 corrigée : elle s'appuie sur les échecs bruts (5760), pas sur 100112. Attaque rejouée" },
+      { t: "01:13:53", e: "100113 sonne : « COMPROMISSION : connexion réussie après force brute », niveau 12" },
+    ],
+    investigation: [
+      {
+        q: "Pourquoi l'alerte intégrée n'a-t-elle rien dit ?",
+        a: "La règle 5712 (force brute SSH) de Wazuh attend 8 échecs rapprochés de la même source. Mon test n'en a produit que 6. Comme pour le scan au scénario S1, la détection livrée de base rate une attaque de petite taille : c'est pour ça qu'on écrit des règles adaptées à son contexte.",
+      },
+      {
+        q: "Comment détecter sans attendre 8 échecs ?",
+        a: "Règle 100112 : 5 échecs (5760) de la même IP en 60 secondes = force brute, niveau 10. Un seuil plus bas repère l'attaque plus tôt, au prix d'un risque de faux positif un peu plus élevé, à surveiller.",
+      },
+      {
+        q: "Pourquoi l'alerte de compromission a-t-elle d'abord échoué ?",
+        a: "C'est l'enseignement du jour. J'avais fait dépendre 100113 (compromission) de 100112 (force brute). Mais hydra réussit au dernier essai : la connexion réussie (5715) est enregistrée 2 secondes AVANT que la corrélation 100112 ne se termine. Au moment du succès, le parent attendu n'existait pas encore, donc rien ne se déclenchait.",
+      },
+      {
+        q: "Quelle est la correction ?",
+        a: "Faire dépendre 100113 des événements bruts, pas d'une autre corrélation. Nouvelle version : « une connexion réussie (5715) alors qu'il y a eu au moins 5 échecs (5760) de la même IP dans les 2 dernières minutes ». Les échecs arrivent toujours avant le succès : l'ordre joue désormais en ma faveur, et l'alerte sonne de façon fiable au niveau 12.",
+      },
+      {
+        q: "Qu'est-ce qui rend l'alerte 100113 précieuse ?",
+        a: "Elle ne signale pas une tentative, mais un succès : l'attaquant est entré. C'est le genre d'alerte qui doit réveiller un analyste la nuit, alors que mille échecs par jour ne méritent qu'un tableau de bord. Distinguer le bruit de l'incident réel, c'est tout le métier.",
+      },
+    ],
+    mitre: [
+      { id: "T1110.001", name: "Password Guessing", note: "Force brute puis connexion réussie : chaîne détectée de bout en bout" },
+    ],
+    actions: [
+      "Fait : règle 100112 (5 échecs / 60 s, niveau 10) et 100113 (succès après force brute, niveau 12), vérifiées en rejouant l'attaque",
+      "Corrigé : 100113 s'appuie sur les événements bruts (5760) et non sur la corrélation 100112, à cause de l'ordre d'arrivée des événements",
+      "Durcissement possible côté victime (hors exercice) : fail2ban, clé SSH obligatoire, mot de passe fort, port filtré, comme sur mon serveur de production",
+      "Piste : ajouter une réponse active (bannissement automatique de l'IP au niveau 10) pour passer de la détection à la réaction",
+    ],
+    lesson:
+      "Une règle de corrélation dépend du moment où chaque alerte se termine, pas seulement de leur logique. Quand une attaque réussit à son dernier coup, le succès peut précéder l'alerte censée l'expliquer. On s'appuie sur les faits bruts, et on vérifie toujours en rejouant.",
+  },
 ];
