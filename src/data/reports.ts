@@ -482,4 +482,52 @@ export const reports: Report[] = [
     lesson:
       "Les meilleures règles visent un comportement, pas une signature : « une attaque web qui réussit » couvre d'un coup une famille entière, là où une règle par payload multiplie le travail et les trous. Et une alerte ne doit annoncer que ce qu'elle a vraiment vu.",
   },
+  {
+    slug: "ir-010-inclusion-fichier-homelab",
+    id: "IR-010",
+    title: "Scénario S6 : traversée de répertoire, et une alerte qui mentait sur elle-même",
+    date: "16 décembre 2026",
+    severity: "moyenne",
+    verdict: "Exercice : détecté, puis libellé rendu honnête",
+    tags: ["Homelab", "Purple team", "LFI", "Traversée de répertoire", "T1083", "Tuning"],
+    summary:
+      "Sixième et dernier scénario web : je force DVWA à lire des fichiers système via son paramètre page (../../etc/passwd). L'attaque est détectée par les règles natives, et remontée au niveau 10 par ma règle maison. Mais l'alerte affiche « injection SQL ou XSS » alors qu'il s'agit d'une inclusion de fichier : ma règle était trop bavarde. Je corrige son libellé pour qu'elle ne décrive que ce qu'elle sait vraiment.",
+    context:
+      "L'inclusion de fichier locale (LFI) et la traversée de répertoire exploitent un paramètre qui désigne un fichier. En écrivant ../../../../etc/passwd, l'attaquant remonte l'arborescence et lit des fichiers hors du site : comptes, configuration, journaux, parfois des secrets. MITRE la classe en T1083 (File and Directory Discovery). La signature ../ est connue, donc détectable.",
+    timeline: [
+      { t: "20:55:00", e: "Trois tentatives depuis Kali : chemin absolu /etc/passwd, traversée ../../etc/passwd, et contournement ....//....// . Code 200" },
+      { t: "20:55:01", e: "Wazuh détecte : signature d'attaque web réussie (31106), remontée au niveau 10 par ma règle 100130" },
+      { t: "20:56", e: "Problème repéré : l'alerte dit « injection SQL ou XSS » alors que c'est une inclusion de fichier. Le libellé est faux" },
+      { t: "20:58", e: "Libellé de 100130 rendu générique : « Attaque web réussie (code 200) », sans deviner le type" },
+    ],
+    investigation: [
+      {
+        q: "L'attaque a-t-elle été détectée ?",
+        a: "Oui. Les trois tentatives contenaient des signatures connues (/etc/passwd, ../) que les règles web natives de Wazuh repèrent. La corrélation « attaque web réussie » (31106) s'est déclenchée, et ma règle 100130 l'a remontée au niveau 10, comme pour le SQL et le XSS. La partie détection fonctionne.",
+      },
+      {
+        q: "Alors quel était le problème ?",
+        a: "Le texte de l'alerte. Ma règle 100130 s'appuie sur 31106, qui regroupe TOUTES les attaques web réussies : injection SQL, XSS, mais aussi traversée de répertoire. J'avais écrit un libellé « injection SQL ou XSS » en pensant n'avoir que ces deux cas. La traversée a révélé mon erreur : l'alerte annonçait le mauvais type d'attaque.",
+      },
+      {
+        q: "Pourquoi est-ce grave pour un analyste ?",
+        a: "Parce qu'une alerte est lue sous pression. Si elle dit « injection SQL » alors que c'est une lecture de fichiers système, l'analyste part sur la mauvaise piste, cherche dans la base au lieu des fichiers, et perd du temps. Une alerte doit être fiable, même quand elle est imprécise : mieux vaut « attaque web réussie » (vrai mais vague) que « injection SQL » (précis mais faux).",
+      },
+      {
+        q: "Quelle est la correction ?",
+        a: "Rendre le libellé générique : « Attaque web réussie (code 200) ». Le type exact reste disponible dans l'événement brut et dans la règle native qui a matché. La règle de corrélation dit ce qu'elle sait (une attaque web a abouti), sans sur-interpréter la signature.",
+      },
+    ],
+    mitre: [
+      { id: "T1083", name: "File and Directory Discovery", note: "Traversée de répertoire vers /etc/passwd : détectée par la règle web réussie 100130" },
+    ],
+    actions: [
+      "Constat : l'inclusion de fichier est couverte par les règles natives + ma règle 100130, sans nouvelle logique",
+      "Fait : libellé de 100130 rendu générique (« Attaque web réussie (code 200) »), fidèle aux trois types détectés (SQLi, XSS, traversée)",
+      "Correction côté victime (hors exercice) : n'autoriser qu'une liste blanche de pages, interdire les ../, désactiver l'inclusion de fichiers distants",
+      "Bilan web : six scénarios (scan, force brute, web shell, SQLi, XSS, traversée), cinq règles maison et une détection native validée",
+    ],
+    lesson:
+      "Une alerte vague mais vraie vaut mieux qu'une alerte précise mais fausse : la seconde envoie l'analyste sur une fausse piste. Quand une règle se déclenche sur une famille d'attaques, son message doit rester au niveau de ce qu'elle sait vraiment.",
+  },
 ];

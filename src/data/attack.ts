@@ -178,6 +178,13 @@ export const tactics: Tactic[] = [
         how: { fr: "Scan nmap depuis Kali vers DVWA : règle maison 100110 (rafale de 4xx, niveau 10) + 100111 (sonde SSH)", en: "nmap scan from Kali to DVWA: custom rule 100110 (4xx burst, level 10) + 100111 (SSH probe)" },
         href: "/rapports/ir-005-scan-reseau-homelab/",
       },
+      {
+        id: "T1083",
+        name: "File and Directory Discovery",
+        status: "teste",
+        how: { fr: "Traversée de répertoire (../../etc/passwd) sur DVWA ; détectée par la règle web réussie 100130 (niveau 10)", en: "Directory traversal (../../etc/passwd) on DVWA; caught by the successful-web-attack rule 100130 (level 10)" },
+        href: "/rapports/ir-010-inclusion-fichier-homelab/",
+      },
     ],
   },
 ];

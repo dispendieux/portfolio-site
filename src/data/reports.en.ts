@@ -438,6 +438,51 @@ const en: Record<string, Text> = {
     lesson:
       "The best rules target a behaviour, not a signature: \"a web attack that succeeds\" covers a whole family at once, where one rule per payload multiplies work and gaps. And an alert must announce only what it actually saw.",
   },
+  "ir-010-inclusion-fichier-homelab": {
+    title: "Scenario S6: directory traversal, and an alert that lied about itself",
+    date: "16 December 2026",
+    verdict: "Exercise: detected, then label made honest",
+    tags: ["Homelab", "Purple team", "LFI", "Directory traversal", "T1083", "Tuning"],
+    summary:
+      "Sixth and last web scenario: I force DVWA to read system files through its page parameter (../../etc/passwd). The attack is detected by the native rules and raised to level 10 by my custom rule. But the alert reads \"SQL injection or XSS\" while this is a file inclusion: my rule was too talkative. I fix its label so it only describes what it truly knows.",
+    context:
+      "Local file inclusion (LFI) and directory traversal abuse a parameter that names a file. By writing ../../../../etc/passwd, the attacker climbs the tree and reads files outside the site: accounts, configuration, logs, sometimes secrets. MITRE classifies it as T1083 (File and Directory Discovery). The ../ signature is known, hence detectable.",
+    timeline: [
+      { t: "20:55:00", e: "Three attempts from Kali: absolute path /etc/passwd, traversal ../../etc/passwd, and bypass ....//....// . Code 200" },
+      { t: "20:55:01", e: "Wazuh detects: successful web attack signature (31106), raised to level 10 by my rule 100130" },
+      { t: "20:56", e: "Problem spotted: the alert says \"SQL injection or XSS\" while this is a file inclusion. The label is wrong" },
+      { t: "20:58", e: "100130's label made generic: \"Successful web attack (code 200)\", without guessing the type" },
+    ],
+    investigation: [
+      {
+        q: "Was the attack detected?",
+        a: "Yes. All three attempts contained known signatures (/etc/passwd, ../) that Wazuh's native web rules spot. The \"successful web attack\" correlation (31106) fired, and my rule 100130 raised it to level 10, as for SQL and XSS. The detection part works.",
+      },
+      {
+        q: "So what was the problem?",
+        a: "The alert's text. My rule 100130 relies on 31106, which groups ALL successful web attacks: SQL injection, XSS, but also directory traversal. I had written a \"SQL injection or XSS\" label thinking I only had those two cases. The traversal revealed my mistake: the alert announced the wrong attack type.",
+      },
+      {
+        q: "Why does that matter for an analyst?",
+        a: "Because an alert is read under pressure. If it says \"SQL injection\" when it is a read of system files, the analyst goes down the wrong path, searches the database instead of the files, and loses time. An alert must be reliable, even when vague: better \"successful web attack\" (true but broad) than \"SQL injection\" (precise but false).",
+      },
+      {
+        q: "What is the fix?",
+        a: "Make the label generic: \"Successful web attack (code 200)\". The exact type stays available in the raw event and in the native rule that matched. The correlation rule states what it knows (a web attack succeeded), without over-interpreting the signature.",
+      },
+    ],
+    mitre: [
+      { id: "T1083", name: "File and Directory Discovery", note: "Directory traversal to /etc/passwd: caught by the successful-web-attack rule 100130" },
+    ],
+    actions: [
+      "Finding: file inclusion is covered by the native rules + my rule 100130, with no new logic",
+      "Done: 100130's label made generic (\"Successful web attack (code 200)\"), faithful to the three detected types (SQLi, XSS, traversal)",
+      "Fix on the victim (outside the exercise): allow only a whitelist of pages, forbid ../, disable remote file inclusion",
+      "Web wrap-up: six scenarios (scan, brute force, web shell, SQLi, XSS, traversal), five custom rules and a validated native detection",
+    ],
+    lesson:
+      "A vague but true alert beats a precise but false one: the latter sends the analyst down the wrong path. When a rule fires on a family of attacks, its message must stay at the level of what it actually knows.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));
