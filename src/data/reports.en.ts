@@ -575,6 +575,52 @@ const en: Record<string, Text> = {
     lesson:
       "An attack is read in the chain, not the isolated event: a created account is mundane, the same account pushed to administrator right after is a red alert. And always target the stable identifier (the SID) rather than the name, which changes with the language — for attacker and defender alike.",
   },
+  "ir-013-persistance-registre-homelab": {
+    title: "Windows scenario: persistence via a \"Run\" registry key",
+    date: "16 December 2026",
+    verdict: "Exercise: natively detected, but quiet (level 6)",
+    tags: ["Homelab", "Purple team", "Windows", "Persistence", "Registry", "Sysmon", "T1547.001"],
+    summary:
+      "Last Windows scenario. To survive a reboot, an attacker writes their code into a \"Run\" registry key: whatever sits there is relaunched at every logon. I simulate it on the victim. Sysmon catches the change and Wazuh detects it (rule 92302, T1547.001) — but only at level 6, far quieter than the two previous scenarios (level 12). A heuristic rule adds a level-10 alert on the written content.",
+    context:
+      "The registry \"Run\" keys (HKCU and HKLM, ...\\CurrentVersion\\Run) list the programs to launch automatically at each logon. It is a legitimate Windows mechanism (OneDrive is there), but also one of the most used persistence techniques: MITRE classifies it as T1547.001 (Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder). The attacker places a command there — often a hidden PowerShell — that will relaunch forever.",
+    timeline: [
+      { t: "23:00:26", e: "On the victim: reg add ...\\CurrentVersion\\Run /v Updater /d \"powershell -WindowStyle Hidden -Command ...\". Sysmon records the write (event 13, RegistryValueSet)" },
+      { t: "23:00:28", e: "Wazuh: rule 92302 \"Registry entry to be executed on next logon was modified using reg.exe\", level 6, tagged T1547.001" },
+      { t: "23:00:28", e: "Second alert, 92041 level 10: a heuristic rule judges the written value \"suspicious\" (Base64-like pattern)" },
+      { t: "Contrast", e: "Encoded PowerShell and the admin account reached level 12; here registry persistence stays at level 6, easier to miss" },
+    ],
+    investigation: [
+      {
+        q: "How did Wazuh see the change?",
+        a: "Thanks to Sysmon, again. Its configuration specifically watches the \"Run\" keys and generates an event 13 (RegistryValueSet) at each write. The alert contains everything: the target key (...\\CurrentVersion\\Run\\Updater), the written value (the hidden PowerShell), the program that made the change (reg.exe) and the user. Without Sysmon, this registry write would have stayed completely invisible.",
+      },
+      {
+        q: "Why only level 6, when this is persistence?",
+        a: "Because changing a Run key is also a perfectly legitimate operation: software does it at install time (OneDrive, updates…). Wazuh therefore cannot shout \"attack\" at every write, or it would drown the analyst in false positives. It flags the event at a moderate level (6), leaving the analyst to judge: is the added program known? Is the command a hidden PowerShell? That is the whole point of triage.",
+      },
+      {
+        q: "And the level-10 alert?",
+        a: "Rule 92041 analyses the content of the written value and judged it \"Base64-like\", a pattern often tied to obfuscated code. It is a useful but imperfect heuristic: it raises severity on the shape of the data, without certainty. It illustrates a good detection practice — do not stop at the action (a Run key changed), but also inspect what is written.",
+      },
+      {
+        q: "How does an analyst spot this kind of persistence?",
+        a: "By watching writes to autostart keys and comparing them against a list of what is normal (allowlisting). An \"Updater\" value that launches a hidden PowerShell has no business being there. Useful tools: Sysinternals autoruns to audit all startup points, and a rule that alerts whenever a Run key points to powershell, cmd, mshta or a script.",
+      },
+    ],
+    mitre: [
+      { id: "T1547.001", name: "Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder", note: "HKCU ...\\CurrentVersion\\Run\\Updater key pointing to a hidden PowerShell; Sysmon event 13, native rule 92302 (level 6)" },
+    ],
+    actions: [
+      "Done: persistence simulated via a Run key (reg add), detected by native rule 92302 (level 6, T1547.001) thanks to Sysmon (event 13)",
+      "Finding: real but quiet detection (level 6), because changing a Run key is also a legitimate action — the analyst must triage",
+      "Observation: the heuristic rule 92041 (level 10) flagged the written value as \"Base64-like\", inspecting the content and not only the action",
+      "Hardening (outside the exercise): allowlisting of startup points, regular audit with autoruns, alert if a Run key points to powershell/cmd/mshta",
+      "Windows wrap-up: three scenarios (encoded PowerShell, admin account, registry persistence), all natively detected thanks to Sysmon — angles covered: execution, persistence, elevation",
+    ],
+    lesson:
+      "Not all attacks shout the same way: a Run-key persistence, technically mundane because close to a legitimate action, fires only a moderate level. Detection is not enough — it is the analyst's triage, helped by a good sensor (Sysmon), that turns a quiet signal into a handled incident.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));

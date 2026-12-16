@@ -96,6 +96,13 @@ export const tactics: Tactic[] = [
         href: "/rapports/ir-012-creation-compte-admin-homelab/",
       },
       {
+        id: "T1547.001",
+        name: "Boot or Logon Autostart Execution: Registry Run Keys",
+        status: "teste",
+        how: { fr: "Homelab (IR-013) : clé Run du registre modifiée (reg.exe) pour relancer un PowerShell caché ; Sysmon event 13, règle native 92302 (niveau 6)", en: "Homelab (IR-013): registry Run key modified (reg.exe) to relaunch a hidden PowerShell; Sysmon event 13, native rule 92302 (level 6)" },
+        href: "/rapports/ir-013-persistance-registre-homelab/",
+      },
+      {
         id: "T1098.004",
         name: "SSH Authorized Keys",
         status: "prevu",

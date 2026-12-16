@@ -628,4 +628,53 @@ export const reports: Report[] = [
     lesson:
       "Une attaque se lit dans l'enchaînement, pas dans l'événement isolé : un compte créé est banal, le même compte hissé administrateur dans la foulée est une alerte rouge. Et toujours viser l'identifiant stable (le SID) plutôt que le nom, qui change avec la langue — pour l'attaquant comme pour le défenseur.",
   },
+  {
+    slug: "ir-013-persistance-registre-homelab",
+    id: "IR-013",
+    title: "Scénario Windows : persistance par clé de registre « Run »",
+    date: "16 décembre 2026",
+    severity: "moyenne",
+    verdict: "Exercice : détecté nativement, mais discret (niveau 6)",
+    tags: ["Homelab", "Purple team", "Windows", "Persistance", "Registre", "Sysmon", "T1547.001"],
+    summary:
+      "Dernier scénario Windows. Pour survivre à un redémarrage, un attaquant inscrit son code dans une clé « Run » du registre : tout ce qui s'y trouve est relancé à chaque ouverture de session. Je le simule sur la victime. Sysmon capte la modification et Wazuh la détecte (règle 92302, T1547.001) — mais seulement au niveau 6, bien plus discret que les deux scénarios précédents (niveau 12). Une règle heuristique ajoute une alerte niveau 10 sur le contenu écrit.",
+    context:
+      "Les clés « Run » du registre (HKCU et HKLM, ...\\CurrentVersion\\Run) listent les programmes à lancer automatiquement à chaque connexion. C'est un mécanisme Windows légitime (OneDrive y figure), mais aussi l'une des techniques de persistance les plus utilisées : MITRE la classe en T1547.001 (Boot or Logon Autostart Execution : Registry Run Keys / Startup Folder). L'attaquant y place une commande — souvent un PowerShell caché — qui se relancera indéfiniment.",
+    timeline: [
+      { t: "23:00:26", e: "Sur la victime : reg add ...\\CurrentVersion\\Run /v Updater /d \"powershell -WindowStyle Hidden -Command ...\". Sysmon enregistre l'écriture (event 13, RegistryValueSet)" },
+      { t: "23:00:28", e: "Wazuh : règle 92302 « Registry entry to be executed on next logon was modified using reg.exe », niveau 6, étiquetée T1547.001" },
+      { t: "23:00:28", e: "Deuxième alerte, 92041 niveau 10 : une règle heuristique juge la valeur écrite « suspecte » (motif de type Base64)" },
+      { t: "Contraste", e: "PowerShell encodé et compte admin montaient au niveau 12 ; ici la persistance registre reste au niveau 6, plus facile à manquer" },
+    ],
+    investigation: [
+      {
+        q: "Comment Wazuh a-t-il vu la modification ?",
+        a: "Grâce à Sysmon, encore. Sa configuration surveille spécifiquement les clés « Run » et génère un événement 13 (RegistryValueSet) à chaque écriture. L'alerte contient tout : la clé visée (...\\CurrentVersion\\Run\\Updater), la valeur écrite (le PowerShell caché), le programme qui a fait la modification (reg.exe) et l'utilisateur. Sans Sysmon, cette écriture dans le registre serait restée totalement invisible.",
+      },
+      {
+        q: "Pourquoi seulement un niveau 6, alors que c'est de la persistance ?",
+        a: "Parce que modifier une clé Run est aussi une opération parfaitement légitime : des logiciels le font à l'installation (OneDrive, mises à jour…). Wazuh ne peut donc pas crier « attaque » à chaque écriture, sous peine de noyer l'analyste sous les faux positifs. Il signale l'événement à un niveau modéré (6), à charge pour l'analyste de juger : le programme ajouté est-il connu ? La commande est-elle un PowerShell caché ? C'est tout l'enjeu du tri.",
+      },
+      {
+        q: "Et l'alerte de niveau 10 ?",
+        a: "La règle 92041 analyse le contenu de la valeur écrite et l'a jugée « de type Base64 », un motif souvent lié à du code obfusqué. C'est une heuristique utile mais imparfaite : elle élève la gravité sur la forme de la donnée, sans certitude. Elle illustre une bonne pratique de détection — ne pas se contenter de l'action (une clé Run modifiée), mais aussi inspecter ce qui est écrit.",
+      },
+      {
+        q: "Comment un analyste repère-t-il ce genre de persistance ?",
+        a: "En surveillant les écritures dans les clés d'autostart et en les confrontant à une liste de ce qui est normal (allowlisting). Une valeur « Updater » qui lance un PowerShell caché n'a rien à faire là. Outils utiles : autoruns de Sysinternals pour auditer tous les points de démarrage, et une règle qui alerte dès qu'une clé Run pointe vers powershell, cmd, mshta ou un script.",
+      },
+    ],
+    mitre: [
+      { id: "T1547.001", name: "Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder", note: "Clé HKCU ...\\CurrentVersion\\Run\\Updater pointant vers un PowerShell caché ; Sysmon event 13, règle native 92302 (niveau 6)" },
+    ],
+    actions: [
+      "Fait : persistance simulée via une clé Run (reg add), détectée par la règle native 92302 (niveau 6, T1547.001) grâce à Sysmon (event 13)",
+      "Constat : détection réelle mais discrète (niveau 6), car modifier une clé Run est aussi une action légitime — l'analyste doit trier",
+      "Observation : la règle heuristique 92041 (niveau 10) a signalé la valeur écrite comme « de type Base64 », inspectant le contenu et pas seulement l'action",
+      "Durcissement (hors exercice) : allowlisting des points de démarrage, audit régulier avec autoruns, alerte si une clé Run pointe vers powershell/cmd/mshta",
+      "Bilan Windows : trois scénarios (PowerShell encodé, compte admin, persistance registre), tous détectés nativement grâce à Sysmon — angles couverts : exécution, persistance, élévation",
+    ],
+    lesson:
+      "Toutes les attaques ne crient pas de la même façon : une persistance par clé Run, techniquement banale car proche d'une action légitime, ne déclenche qu'un niveau modéré. La détection ne suffit pas — c'est le tri de l'analyste, aidé par un bon capteur (Sysmon), qui transforme un signal discret en incident traité.",
+  },
 ];
