@@ -71,9 +71,9 @@ export const tactics: Tactic[] = [
       {
         id: "T1059.001",
         name: "PowerShell",
-        status: "prevu",
-        how: { fr: "Scénario homelab : PowerShell encodé sur une victime Windows avec Sysmon", en: "Homelab scenario: encoded PowerShell on a Windows victim with Sysmon" },
-        href: "/projets/homelab-soc/",
+        status: "teste",
+        how: { fr: "Homelab (IR-011) : PowerShell encodé (Base64) sur une victime Windows ; Sysmon capture la ligne de commande, détecté nativement par la règle 92057 (niveau 12)", en: "Homelab (IR-011): encoded (Base64) PowerShell on a Windows victim; Sysmon captures the command line, natively detected by rule 92057 (level 12)" },
+        href: "/rapports/ir-011-powershell-encode-homelab/",
       },
       {
         id: "T1059.007",

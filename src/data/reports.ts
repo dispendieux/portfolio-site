@@ -530,4 +530,52 @@ export const reports: Report[] = [
     lesson:
       "Une alerte vague mais vraie vaut mieux qu'une alerte précise mais fausse : la seconde envoie l'analyste sur une fausse piste. Quand une règle se déclenche sur une famille d'attaques, son message doit rester au niveau de ce qu'elle sait vraiment.",
   },
+  {
+    slug: "ir-011-powershell-encode-homelab",
+    id: "IR-011",
+    title: "Scénario Windows : PowerShell encodé, et un capteur qui change tout",
+    date: "16 décembre 2026",
+    severity: "moyenne",
+    verdict: "Exercice : détecté nativement (niveau 12)",
+    tags: ["Homelab", "Purple team", "Windows", "Sysmon", "PowerShell", "T1059.001"],
+    summary:
+      "Premier scénario côté Windows. Je monte une victime Windows 10 dans la zone isolée, instrumentée avec Sysmon et l'agent Wazuh, puis je lance une commande PowerShell encodée en Base64 — la technique que les attaquants utilisent pour cacher ce qu'ils font. Surprise par rapport au web : ici, pas besoin d'écrire une règle. Grâce à Sysmon, qui capture la ligne de commande complète, le SIEM lève tout seul une alerte rouge (niveau 12), correctement étiquetée T1059.001.",
+    context:
+      "PowerShell est l'outil d'administration de Windows, et donc l'outil préféré des attaquants une fois entrés : il est partout, signé par Microsoft, et puissant. Pour cacher leurs intentions, ils passent le code en Base64 avec l'option -EncodedCommand : au lieu de lire « télécharge et exécute ce malware », on ne voit qu'un long charabia. MITRE classe cette technique en T1059.001 (Execution : PowerShell). Le problème défensif : sans capteur fin, Windows ne journalise pas la ligne de commande, et l'attaque est invisible.",
+    timeline: [
+      { t: "22:22", e: "Victime Windows 10 instrumentée : Sysmon (config SwiftOnSecurity) installé, agent Wazuh actif et remontant au SIEM" },
+      { t: "22:25:40", e: "Sur la victime : powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand <Base64>. La commande décodée est bénigne (un simple affichage), mais la signature est celle d'une vraie attaque" },
+      { t: "22:25:42", e: "Wazuh : règle 92057 niveau 12, « powershell a exécuté une commande encodée en Base64 », étiquetée T1059.001 (469 événements remontés sur la fenêtre)" },
+      { t: "22:25:42", e: "Autre alerte, 92213 niveau 15 « exécutable déposé dans un dossier utilisé par les malwares » : déclenchée par mes propres téléchargements d'outils (msi/exe) dans Downloads — à trier" },
+    ],
+    investigation: [
+      {
+        q: "Pourquoi l'attaque est-elle détectée sans règle maison, contrairement au web ?",
+        a: "À cause du capteur. Sur le web, Wazuh ne voyait que les journaux d'Apache, pauvres : un scan ou un web shell y laissaient peu de traces, d'où mes règles maison. Côté Windows, j'ai installé Sysmon, qui enregistre chaque création de processus AVEC sa ligne de commande complète. Wazuh reçoit donc « powershell.exe lancé avec -EncodedCommand <Base64> », et son jeu de règles Windows (très riche) reconnaît immédiatement le motif. La détection ne dépend pas de la règle, mais de la qualité de ce qu'on observe.",
+      },
+      {
+        q: "Qu'est-ce que Sysmon apporte, concrètement ?",
+        a: "Sysmon (System Monitor, de Microsoft) est un capteur qu'on ajoute à Windows. Là où Windows seul dit à peine « un processus a démarré », Sysmon détaille : quel programme, quelle ligne de commande, quel processus parent, quel utilisateur, quel hash du fichier. C'est la différence entre une caméra de surveillance éteinte et allumée. Ici, c'est lui qui a capté le -EncodedCommand (événement Sysmon ID 1, création de processus).",
+      },
+      {
+        q: "Et l'alerte de niveau 15, encore plus grave ?",
+        a: "La règle 92213 (« exécutable déposé dans un dossier souvent utilisé par les malwares ») s'est déclenchée sur les fichiers que je venais de télécharger pour monter le labo : les installeurs Wazuh et Sysmon, dans Downloads. C'est un faux positif de contexte : le comportement (un .exe/.msi dans Downloads) est le même qu'un vrai dépôt malveillant, seul le contexte diffère. Savoir faire ce tri — « est-ce mon installation ou un attaquant ? » — est précisément le métier de l'analyste.",
+      },
+      {
+        q: "Comment renforcerais-je la détection et la prévention ?",
+        a: "Détection : activer la journalisation « Script Block Logging » de PowerShell, qui enregistre le code réellement exécuté (même décodé), et surveiller spécifiquement -EncodedCommand / -enc. Prévention côté machine : Constrained Language Mode pour brider PowerShell, et AppLocker ou WDAC pour n'autoriser que les programmes connus. On réduit à la fois la visibilité de l'attaquant et sa marge de manœuvre.",
+      },
+    ],
+    mitre: [
+      { id: "T1059.001", name: "PowerShell", note: "Commande PowerShell encodée en Base64 sur la victime Windows ; Sysmon capture la ligne de commande, détection native 92057 (niveau 12)" },
+    ],
+    actions: [
+      "Fait : victime Windows 10 montée dans la zone isolée, instrumentée avec Sysmon (config SwiftOnSecurity) et l'agent Wazuh (actif au SIEM)",
+      "Constat : le PowerShell encodé est détecté nativement (règle 92057, niveau 12, T1059.001) — la richesse du capteur rend la règle maison inutile ici",
+      "Triage : l'alerte 92213 (niveau 15) venait de mes propres téléchargements d'outils dans Downloads, pas d'un attaquant — faux positif de contexte identifié",
+      "Durcissement côté victime (hors exercice) : Script Block Logging activé, surveillance de -EncodedCommand, Constrained Language Mode, AppLocker/WDAC",
+    ],
+    lesson:
+      "La qualité d'une détection dépend d'abord de la qualité du capteur. La même attaque, invisible dans des journaux pauvres, devient une alerte rouge dès qu'un bon capteur (Sysmon) observe la ligne de commande — sans écrire une seule règle. Le travail de l'analyste se déplace alors vers le tri : séparer le bruit légitime (mes installations) du vrai signal.",
+  },
 ];
