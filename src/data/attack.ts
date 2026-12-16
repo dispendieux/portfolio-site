@@ -96,9 +96,9 @@ export const tactics: Tactic[] = [
       {
         id: "T1505.003",
         name: "Web Shell",
-        status: "prevu",
-        how: { fr: "Scénario homelab sur la victime DVWA", en: "Homelab scenario on the DVWA victim" },
-        href: "/projets/homelab-soc/",
+        status: "teste",
+        how: { fr: "Web shell PHP déposé via l'upload DVWA puis exécuté ; règle maison 100120 (pcre2, niveau 12) sur l'accès à un .php dans uploads/", en: "PHP web shell dropped via DVWA upload then executed; custom rule 100120 (pcre2, level 12) on access to a .php in uploads/" },
+        href: "/rapports/ir-007-web-shell-homelab/",
       },
     ],
   },

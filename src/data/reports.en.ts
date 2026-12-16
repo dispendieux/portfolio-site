@@ -296,6 +296,57 @@ const en: Record<string, Text> = {
     lesson:
       "A correlation rule depends on when each alert completes, not only on their logic. When an attack succeeds on its last try, the success can precede the alert meant to explain it. Rely on raw facts, and always verify by replaying.",
   },
+  "ir-007-web-shell-homelab": {
+    title: "Scenario S3: a web shell, the successful attack that makes no noise",
+    date: "16 December 2026",
+    verdict: "Exercise: critical blind spot closed",
+    tags: ["Homelab", "Purple team", "Web shell", "T1505.003", "pcre2", "Custom rule"],
+    summary:
+      "Third scenario: from Kali, I exploit a poorly protected DVWA upload form to drop a PHP backdoor, then run commands on the victim remotely. The attack succeeds and, on the defence side, Wazuh says nothing at all: every call returns \"200 OK\". This is the most dangerous blind spot, because a successful attack is quieter than a failed scan. I write a rule, hit two traps in Wazuh's engine, then get a level-12 alert.",
+    context:
+      "A web shell is a small script dropped on a web server that runs the commands the attacker sends in the URL. MITRE classifies it as T1505.003 (Server Software Component: Web Shell), under Persistence: once placed, it offers lasting access. Here DVWA accepts any file when its security is set to \"low\"; I drop a one-line script.",
+    timeline: [
+      { t: "01:34:14", e: "shell.php dropped via DVWA's File Upload form (security low). Message: \"successfully uploaded\"" },
+      { t: "01:34:19", e: "Remote execution: id -> www-data, whoami -> www-data, cat /etc/passwd -> account list. The attack succeeds" },
+      { t: "01:38", e: "On Wazuh: no alert about the web shell. The \"200 OK\" requests slip under the radar" },
+      { t: "01:41", e: "wazuh-logtest confirms: the url field is decoded, but the request lands on rule 31100 (level 0, silent)" },
+      { t: "01:42 -> 01:44", e: "Rule 100120 added: first try fails (OS_Regex \\S unsupported), second fails (the url field uses OS_Match), fixed with pcre2" },
+      { t: "01:45:07", e: "Attack replayed: alert 100120 \"Web shell: PHP executed in an upload folder\", level 12" },
+    ],
+    investigation: [
+      {
+        q: "Why does the successful attack trigger nothing?",
+        a: "Because it looks normal. Calling a page that exists returns \"200 OK\", and a server does not alarm about working. Wazuh classifies it as rule 31100, level 0: logged but not shown. That is the web shell paradox: the failed scan makes noise (4xx errors), the successful execution makes none.",
+      },
+      {
+        q: "What is the right detection logic?",
+        a: "The uploads/ folder should only hold images. A .php file executing in it has no legitimate reason to exist: it must be a backdoor. My rule 100120 therefore flags any request to a .php located in an upload folder, whatever the response code.",
+      },
+      {
+        q: "First failure: why didn't \\S work?",
+        a: "I wrote uploads/\\S+.php thinking of classic regex. But Wazuh's engine (OS_Regex) does not handle \\S (anything but a space) the same way. The expression never matched. wazuh-logtest showed me: the rule stayed on 31100.",
+      },
+      {
+        q: "Second failure: why wasn't \\w enough?",
+        a: "The real trap. In a Wazuh rule, the url field does not use OS_Regex by default, but OS_Match, a simpler engine that understands neither \\w nor +. It was literally looking for the string \"uploads/\\w+.php\", which was absent. The fix: force a real expression engine with the attribute type=\"pcre2\", then write uploads/.+\\.php.",
+      },
+      {
+        q: "How did I validate without attacking every time?",
+        a: "With wazuh-logtest: I feed it a typical access line and read the rule that comes out. I fixed my expression twice in seconds, without replaying the upload. Then a single real attack confirmed the level-12 100120 alert.",
+      },
+    ],
+    mitre: [
+      { id: "T1505.003", name: "Web Shell", note: "Dropping and running a PHP backdoor: detected after tuning" },
+    ],
+    actions: [
+      "Done: rule 100120 (request to a .php in an upload folder, pcre2, level 12), verified with logtest then by replaying the attack",
+      "Fix on the victim (outside the exercise): forbid PHP execution in uploads/ on the web server, and validate the real type of uploaded files",
+      "Next: also watch for a new .php appearing via file integrity monitoring (FIM) on the uploads/ folder, to catch the drop even without execution",
+      "Next: extend the rule to other executable extensions (.phtml, .php5) and double extensions (shell.php.png)",
+    ],
+    lesson:
+      "Successful attacks are often the quietest: a detector tuned on errors misses what works. And every expression engine has its own rules: what is true in classic regex can be false in Wazuh. Always test your expression before trusting it.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));

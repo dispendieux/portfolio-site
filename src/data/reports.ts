@@ -331,4 +331,58 @@ export const reports: Report[] = [
     lesson:
       "Une règle de corrélation dépend du moment où chaque alerte se termine, pas seulement de leur logique. Quand une attaque réussit à son dernier coup, le succès peut précéder l'alerte censée l'expliquer. On s'appuie sur les faits bruts, et on vérifie toujours en rejouant.",
   },
+  {
+    slug: "ir-007-web-shell-homelab",
+    id: "IR-007",
+    title: "Scénario S3 : un web shell, l'attaque réussie qui ne fait aucun bruit",
+    date: "16 décembre 2026",
+    severity: "élevée",
+    verdict: "Exercice : angle mort critique comblé",
+    tags: ["Homelab", "Purple team", "Web shell", "T1505.003", "pcre2", "Règle maison"],
+    summary:
+      "Troisième scénario : depuis Kali, j'exploite un formulaire d'upload mal protégé de DVWA pour déposer une porte dérobée PHP, puis j'exécute des commandes sur la victime à distance. L'attaque réussit et, côté défense, Wazuh ne dit strictement rien : chaque appel renvoie « 200 OK ». C'est l'angle mort le plus dangereux, car l'attaque aboutie est plus discrète qu'un scan raté. J'écris une règle, me heurte à deux pièges du moteur de Wazuh, puis j'obtiens une alerte de niveau 12.",
+    context:
+      "Un web shell est un petit script déposé sur un serveur web, qui exécute les commandes que l'attaquant lui envoie dans l'URL. MITRE le classe en T1505.003 (Server Software Component : Web Shell), dans la catégorie Persistance : une fois posé, il offre un accès durable. Ici, DVWA accepte n'importe quel fichier quand sa sécurité est sur « low » ; j'y dépose un script d'une ligne.",
+    timeline: [
+      { t: "01:34:14", e: "Dépôt de shell.php via le formulaire File Upload de DVWA (sécurité low). Message : « successfully uploaded »" },
+      { t: "01:34:19", e: "Exécution à distance : id → www-data, whoami → www-data, cat /etc/passwd → liste des comptes. L'attaque réussit" },
+      { t: "01:38", e: "Côté Wazuh : aucune alerte sur le web shell. Les requêtes « 200 OK » passent sous le radar" },
+      { t: "01:41", e: "wazuh-logtest confirme : le champ url est bien décodé, mais la requête tombe sur la règle 31100 (niveau 0, muette)" },
+      { t: "01:42 → 01:44", e: "Règle 100120 ajoutée : premier essai raté (OS_Regex \\S non supporté), deuxième raté (le champ url utilise OS_Match), corrigé avec pcre2" },
+      { t: "01:45:07", e: "Attaque rejouée : alerte 100120 « Web shell : exécution d'un PHP dans un dossier d'upload », niveau 12" },
+    ],
+    investigation: [
+      {
+        q: "Pourquoi l'attaque réussie ne déclenche-t-elle rien ?",
+        a: "Parce qu'elle a l'air normale. Appeler une page qui existe renvoie « 200 OK », et un serveur ne s'alarme pas de fonctionner. Wazuh classe ça en règle 31100, niveau 0 : enregistré mais pas affiché. C'est le paradoxe du web shell : le scan raté fait du bruit (erreurs 4xx), l'exécution réussie n'en fait aucun.",
+      },
+      {
+        q: "Quelle est la bonne logique de détection ?",
+        a: "Le dossier uploads/ ne devrait contenir que des images. Un fichier .php qui s'exécute dedans n'a aucune raison légitime d'exister : c'est forcément une porte dérobée. Ma règle 100120 repère donc toute requête vers un .php situé dans un dossier d'upload, quel que soit le code de réponse.",
+      },
+      {
+        q: "Premier échec : pourquoi \\S n'a-t-il pas marché ?",
+        a: "J'avais écrit uploads/\\S+.php en pensant au regex classique. Mais le moteur de Wazuh (OS_Regex) ne gère pas \\S (tout sauf un espace) de la même façon. L'expression ne matchait jamais. wazuh-logtest me l'a montré : la règle restait sur 31100.",
+      },
+      {
+        q: "Deuxième échec : pourquoi \\w n'a pas suffi ?",
+        a: "Le vrai piège. Dans une règle Wazuh, le champ url n'utilise pas OS_Regex par défaut, mais OS_Match, un moteur plus simple qui ne comprend ni \\w ni +. Il cherchait littéralement la chaîne « uploads/\\w+.php », absente. La solution : forcer un vrai moteur d'expressions avec l'attribut type=\"pcre2\", puis écrire uploads/.+\\.php.",
+      },
+      {
+        q: "Comment ai-je validé sans attaquer à chaque essai ?",
+        a: "Avec wazuh-logtest : je lui donne une ligne d'accès type et je lis la règle qui sort. J'ai pu corriger mon expression deux fois en quelques secondes, sans rejouer l'upload. Puis une seule attaque réelle a confirmé l'alerte 100120 de niveau 12.",
+      },
+    ],
+    mitre: [
+      { id: "T1505.003", name: "Web Shell", note: "Dépôt et exécution d'une porte dérobée PHP : détecté après réglage" },
+    ],
+    actions: [
+      "Fait : règle 100120 (requête vers un .php dans un dossier d'upload, pcre2, niveau 12), vérifiée avec logtest puis en rejouant l'attaque",
+      "Correction côté victime (hors exercice) : interdire l'exécution de PHP dans uploads/ côté serveur web, et valider le type réel des fichiers envoyés",
+      "Piste : surveiller aussi l'apparition d'un nouveau fichier .php via la surveillance d'intégrité (FIM) sur le dossier uploads/, pour détecter le dépôt même sans exécution",
+      "Piste : étendre la règle aux autres extensions exécutables (.phtml, .php5) et aux doubles extensions (shell.php.png)",
+    ],
+    lesson:
+      "Les attaques réussies sont souvent les plus silencieuses : un détecteur réglé sur les erreurs rate ce qui marche. Et chaque moteur d'expressions a ses règles : ce qui est vrai en regex classique peut être faux dans Wazuh. On teste toujours son expression avant de lui faire confiance.",
+  },
 ];
