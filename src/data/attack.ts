@@ -91,8 +91,9 @@ export const tactics: Tactic[] = [
       {
         id: "T1136.001",
         name: "Create Account: Local Account",
-        status: "partiel",
-        how: { fr: "Règles natives Wazuh sur l'ajout d'utilisateur ; scénario S7 du homelab pour la rejouer", en: "Native Wazuh rules on user creation; homelab scenario S7 to replay it" },
+        status: "teste",
+        how: { fr: "Homelab (IR-012) : compte local « hacker » créé puis hissé administrateur ; l'élévation déclenche la règle native 60154 « Administrators Group Changed » (niveau 12)", en: "Homelab (IR-012): local account \"hacker\" created then elevated to administrator; the elevation fires native rule 60154 \"Administrators Group Changed\" (level 12)" },
+        href: "/rapports/ir-012-creation-compte-admin-homelab/",
       },
       {
         id: "T1098.004",

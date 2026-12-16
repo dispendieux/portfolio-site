@@ -578,4 +578,54 @@ export const reports: Report[] = [
     lesson:
       "La qualité d'une détection dépend d'abord de la qualité du capteur. La même attaque, invisible dans des journaux pauvres, devient une alerte rouge dès qu'un bon capteur (Sysmon) observe la ligne de commande — sans écrire une seule règle. Le travail de l'analyste se déplace alors vers le tri : séparer le bruit légitime (mes installations) du vrai signal.",
   },
+  {
+    slug: "ir-012-creation-compte-admin-homelab",
+    id: "IR-012",
+    title: "Scénario Windows : un attaquant se crée un compte admin",
+    date: "16 décembre 2026",
+    severity: "élevée",
+    verdict: "Exercice : élévation détectée nativement (niveau 12)",
+    tags: ["Homelab", "Purple team", "Windows", "Persistance", "Compte admin", "T1136.001"],
+    summary:
+      "Deuxième scénario Windows. Après avoir pris pied, un attaquant veut durer : il se crée son propre compte et le hisse administrateur, pour garder l'accès même si on change les mots de passe. Je rejoue exactement ça sur la victime. L'ajout du compte au groupe des administrateurs déclenche une alerte rouge native (niveau 12). Au passage, une vraie leçon de terrain : la commande a d'abord échoué parce que le groupe s'appelle « Administrateurs » en français, pas « Administrators ».",
+    context:
+      "Créer un compte local et l'ajouter aux administrateurs est une technique de persistance et d'élévation de privilèges très courante : le compte survit aux changements de mot de passe des comptes existants, et passe souvent inaperçu dans une longue liste d'utilisateurs. MITRE la classe en T1136.001 (Create Account : Local Account) pour la création, et en manipulation de compte pour l'ajout au groupe admin. Côté Windows, ces actions laissent des traces nettes dans le journal de sécurité : événement 4720 (compte créé) et 4732 (membre ajouté à un groupe de sécurité).",
+    timeline: [
+      { t: "22:46:53", e: "Sur la victime : net user hacker <mot de passe> /add. Le compte local « hacker » est créé (événement Windows 4720)" },
+      { t: "22:47", e: "Tentative net localgroup Administrators hacker /add → échec, erreur 1376 : sur un Windows français, le groupe s'appelle « Administrateurs »" },
+      { t: "22:48:46", e: "Contournement propre : Add-LocalGroupMember -SID S-1-5-32-544 (le SID du groupe admin, identique dans toutes les langues). hacker devient administrateur (événement 4732)" },
+      { t: "22:48:48", e: "Wazuh : règle 60154 « Administrators Group Changed », niveau 12. L'élévation est détectée en alerte rouge, avec l'auteur (yusei) et le compte ajouté" },
+    ],
+    investigation: [
+      {
+        q: "Qu'est-ce que le SIEM a vu, exactement ?",
+        a: "L'événement de sécurité 4732 « un membre a été ajouté à un groupe local de sécurité ». Wazuh le remonte via sa règle native 60154 au niveau 12. Le détail de l'alerte donne tout ce qu'il faut pour enquêter : le groupe visé (Builtin\\Administrateurs, SID S-1-5-32-544), le compte ajouté (le SID du nouveau « hacker »), et surtout QUI a fait l'action (le compte yusei). C'est la chaîne complète : qui, quoi, quand.",
+      },
+      {
+        q: "Pourquoi la création du compte est-elle moins visible que l'élévation ?",
+        a: "Parce qu'un nouveau compte, en soi, est une opération d'administration banale (événement 4720, faible gravité). Ce qui est anormal, c'est de le hisser administrateur : c'est là que Wazuh lève le niveau 12. L'analyste doit corréler les deux — un compte créé PUIS passé admin dans la foulée, hors de tout contexte légitime, est un signal fort de persistance. Isolés, chacun est discret ; ensemble, ils racontent une attaque.",
+      },
+      {
+        q: "L'erreur 1376, c'est juste une maladresse ?",
+        a: "Non, c'est une vraie leçon. La commande net localgroup Administrators a échoué parce que les noms de groupes sont traduits : « Administrators » en anglais, « Administrateurs » en français. Un attaquant qui code en dur le nom anglais se plante sur un poste français — et c'est aussi un piège pour l'analyste qui écrit des règles. La parade robuste : viser le SID (S-1-5-32-544), qui ne change jamais, quelle que soit la langue du système.",
+      },
+      {
+        q: "Comment renforcer la détection et limiter le risque ?",
+        a: "Surveiller spécifiquement les événements 4720 (création de compte) et 4732 (ajout à un groupe privilégié), et alerter dès qu'ils s'enchaînent. Côté prévention : limiter qui peut créer des comptes et modifier le groupe administrateurs, revoir régulièrement la liste des admins locaux, et privilégier des comptes nominatifs plutôt que des comptes partagés où un intrus se cache facilement.",
+      },
+    ],
+    mitre: [
+      { id: "T1136.001", name: "Create Account: Local Account", note: "Compte local « hacker » créé (net user /add, événement 4720)" },
+      { id: "T1098", name: "Account Manipulation", note: "Ajout du compte aux administrateurs (événement 4732) : règle native 60154, niveau 12 (Wazuh l'étiquette T1484)" },
+    ],
+    actions: [
+      "Fait : scénario rejoué sur la victime — création du compte local « hacker » puis ajout au groupe administrateurs via son SID",
+      "Constat : l'élévation (ajout au groupe admin) est détectée nativement par la règle 60154 (niveau 12), avec l'auteur et le compte visé",
+      "Leçon terrain : net localgroup « Administrators » échoue sur un Windows français (erreur 1376) ; viser le SID S-1-5-32-544 est robuste quelle que soit la langue",
+      "Durcissement (hors exercice) : alerte sur l'enchaînement 4720→4732, revue régulière des admins locaux, comptes nominatifs, moindre privilège",
+      "Nettoyage prévu : suppression du compte « hacker » en fin d'exercice",
+    ],
+    lesson:
+      "Une attaque se lit dans l'enchaînement, pas dans l'événement isolé : un compte créé est banal, le même compte hissé administrateur dans la foulée est une alerte rouge. Et toujours viser l'identifiant stable (le SID) plutôt que le nom, qui change avec la langue — pour l'attaquant comme pour le défenseur.",
+  },
 ];

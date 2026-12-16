@@ -528,6 +528,53 @@ const en: Record<string, Text> = {
     lesson:
       "The quality of a detection depends first on the quality of the sensor. The same attack, invisible in poor logs, becomes a red alert as soon as a good sensor (Sysmon) observes the command line — without writing a single rule. The analyst's work then shifts to triage: separating legitimate noise (my installs) from the real signal.",
   },
+  "ir-012-creation-compte-admin-homelab": {
+    title: "Windows scenario: an attacker gives themselves an admin account",
+    date: "16 December 2026",
+    verdict: "Exercise: elevation natively detected (level 12)",
+    tags: ["Homelab", "Purple team", "Windows", "Persistence", "Admin account", "T1136.001"],
+    summary:
+      "Second Windows scenario. Once inside, an attacker wants to last: they create their own account and push it to administrator, to keep access even if passwords are changed. I replay exactly that on the victim. Adding the account to the administrators group fires a native red alert (level 12). Along the way, a real field lesson: the command first failed because the group is called \"Administrateurs\" in French, not \"Administrators\".",
+    context:
+      "Creating a local account and adding it to the administrators is a very common persistence and privilege-escalation technique: the account survives password changes on existing accounts, and often goes unnoticed in a long user list. MITRE classifies the creation as T1136.001 (Create Account: Local Account), and the admin-group addition as account manipulation. On Windows these actions leave clear traces in the security log: event 4720 (account created) and 4732 (member added to a security group).",
+    timeline: [
+      { t: "22:46:53", e: "On the victim: net user hacker <password> /add. The local account \"hacker\" is created (Windows event 4720)" },
+      { t: "22:47", e: "Attempt net localgroup Administrators hacker /add → fails, error 1376: on a French Windows the group is called \"Administrateurs\"" },
+      { t: "22:48:46", e: "Clean workaround: Add-LocalGroupMember -SID S-1-5-32-544 (the admin group's SID, identical in every language). hacker becomes administrator (event 4732)" },
+      { t: "22:48:48", e: "Wazuh: rule 60154 \"Administrators Group Changed\", level 12. The elevation is caught as a red alert, with the author (yusei) and the added account" },
+    ],
+    investigation: [
+      {
+        q: "What exactly did the SIEM see?",
+        a: "Security event 4732 \"a member was added to a security-enabled local group\". Wazuh reports it through its native rule 60154 at level 12. The alert detail gives everything needed to investigate: the target group (Builtin\\Administrateurs, SID S-1-5-32-544), the added account (the new \"hacker\"'s SID), and above all WHO did it (the yusei account). That is the full chain: who, what, when.",
+      },
+      {
+        q: "Why is the account creation less visible than the elevation?",
+        a: "Because a new account, on its own, is a mundane admin operation (event 4720, low severity). What is abnormal is pushing it to administrator: that is where Wazuh raises level 12. The analyst must correlate the two — an account created THEN made admin right after, outside any legitimate context, is a strong persistence signal. Alone, each is quiet; together, they tell an attack.",
+      },
+      {
+        q: "Is error 1376 just clumsiness?",
+        a: "No, it is a real lesson. The net localgroup Administrators command failed because group names are translated: \"Administrators\" in English, \"Administrateurs\" in French. An attacker hard-coding the English name trips on a French host — and it is also a trap for the analyst writing rules. The robust answer: target the SID (S-1-5-32-544), which never changes, whatever the system's language.",
+      },
+      {
+        q: "How to strengthen detection and limit the risk?",
+        a: "Specifically monitor events 4720 (account creation) and 4732 (addition to a privileged group), and alert as soon as they chain. On the prevention side: limit who can create accounts and change the administrators group, review the local admins list regularly, and prefer named accounts over shared ones where an intruder hides easily.",
+      },
+    ],
+    mitre: [
+      { id: "T1136.001", name: "Create Account: Local Account", note: "Local account \"hacker\" created (net user /add, event 4720)" },
+      { id: "T1098", name: "Account Manipulation", note: "Account added to administrators (event 4732): native rule 60154, level 12 (Wazuh tags it T1484)" },
+    ],
+    actions: [
+      "Done: scenario replayed on the victim — local account \"hacker\" created then added to the administrators group via its SID",
+      "Finding: the elevation (addition to the admin group) is natively detected by rule 60154 (level 12), with the author and the target account",
+      "Field lesson: net localgroup \"Administrators\" fails on a French Windows (error 1376); targeting the SID S-1-5-32-544 is robust whatever the language",
+      "Hardening (outside the exercise): alert on the 4720→4732 chain, regular review of local admins, named accounts, least privilege",
+      "Cleanup planned: delete the \"hacker\" account at the end of the exercise",
+    ],
+    lesson:
+      "An attack is read in the chain, not the isolated event: a created account is mundane, the same account pushed to administrator right after is a red alert. And always target the stable identifier (the SID) rather than the name, which changes with the language — for attacker and defender alike.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));
