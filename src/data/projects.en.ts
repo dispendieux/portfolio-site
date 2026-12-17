@@ -70,6 +70,7 @@ const en: Record<string, Text> = {
       "Allow-list firewall with per-IP SSH connection limit, fail2ban with progressive banning",
       "Automatic security updates, audit log, persistent logs",
       "Wazuh agent linked to my homelab SOC through a dedicated WireGuard tunnel: SSH, fail2ban and site access logs reach the SIEM",
+      "A second \"road-warrior\" WireGuard tunnel that relays homelab administration (Proxmox, Wazuh) from my phone, masqueraded behind the VPS, without exposing the lab or touching my anonymous VPN",
       "CIS Debian 13 audit fixes: auditd rules, file integrity (AIDE), logged sudo, restricted su; accepted deviations documented",
       "A timer that publishes the blocked threats every hour (totals only), shown on this site",
     ],
@@ -81,6 +82,7 @@ const en: Record<string, Text> = {
       "Attack tests in CI: root login refused, passwords refused, the attacker is banned by fail2ban",
       "Applied on the real server: 0 failures",
       "Tunnel test in CI: the agent reaches the SIEM, but a compromised lab can neither ping nor reach the server's SSH",
+      "Admin tunnel test in CI: access limited to the phone only, relay masquerade verified, the SIEM tunnel stays intact",
     ],
   },
   "vpn-lab": {
@@ -122,12 +124,13 @@ const en: Record<string, Text> = {
       "A DVWA web victim (isolated container, clean backup to roll back) and a Kali attacker on my network that only sees the victims' zone",
       "A Windows 10 victim instrumented with Sysmon (SwiftOnSecurity config: fine visibility on processes, command lines and the registry), isolated in the victims' zone too",
       "Custom detection rules, tested with wazuh-logtest and then by replaying the attack",
-      "Coming next: remote access to the lab through my VPN",
+      "Remote access to the lab from my phone: a \"road-warrior\" WireGuard tunnel relayed by the site's server gives me Proxmox and Wazuh from anywhere, without exposing the lab on the Internet",
     ],
     decisions: [
       { choice: "Route rather than bridge", why: "Over Wi-Fi only one MAC address is accepted: the host becomes a router, like a home box." },
       { choice: "Separate SOC and victims", why: "As in a company: a compromised victim must never be able to reach the SIEM." },
       { choice: "Pinned versions, never latest", why: "\"latest\" pointed to an abandoned version: knowing exactly what runs is the basics." },
+      { choice: "Remote access through the site's server, not my personal VPN", why: "Administering the lab from anywhere without ever linking my identity to my anonymous VPN: the two worlds stay separate." },
     ],
     proof: [
       "Thirteen analysis reports: four drawn from the production server's real alerts, nine from attacks replayed in the lab (web and Windows)",

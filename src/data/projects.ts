@@ -94,6 +94,7 @@ export const projects: Project[] = [
       "Pare-feu en liste blanche avec limite de connexions SSH par IP, fail2ban avec bannissement progressif",
       "Mises à jour de sécurité automatiques, journal d'audit, journaux persistants",
       "Agent Wazuh relié au SOC de mon homelab par un tunnel WireGuard dédié : SSH, fail2ban et accès au site remontent au SIEM",
+      "Un second tunnel WireGuard « road-warrior » qui relaie l'administration du homelab (Proxmox, Wazuh) depuis mon téléphone, masqué derrière le VPS, sans exposer le lab ni toucher à mon VPN anonyme",
       "Corrections de l'audit CIS Debian 13 : règles auditd, intégrité des fichiers (AIDE), sudo journalisé, su réservé ; écarts acceptés documentés",
       "Un minuteur qui publie chaque heure les menaces bloquées (totaux uniquement), affichées sur ce site",
     ],
@@ -105,6 +106,7 @@ export const projects: Project[] = [
       "Tests d'attaque en CI : connexion root refusée, mots de passe refusés, l'attaquant est banni par fail2ban",
       "Appliqué sur le serveur réel : 0 échec",
       "Test du tunnel en CI : l'agent atteint le SIEM, mais un lab compromis ne peut ni pinger ni joindre le SSH du serveur",
+      "Test du tunnel d'administration en CI : accès limité au seul téléphone, masquage du relais vérifié, le tunnel du SIEM reste intact",
     ],
   },
   {
@@ -152,12 +154,13 @@ export const projects: Project[] = [
       "Une victime web DVWA (conteneur isolé, sauvegarde « propre » pour revenir en arrière) et un attaquant Kali sur mon réseau, qui ne voit que la zone victimes",
       "Une victime Windows 10 instrumentée avec Sysmon (config SwiftOnSecurity : visibilité fine sur les processus, lignes de commande et le registre), isolée elle aussi dans la zone victimes",
       "Des règles de détection maison, testées avec wazuh-logtest puis en rejouant l'attaque",
-      "À venir : accès distant au lab via mon VPN",
+      "Accès distant au lab depuis le téléphone : un tunnel WireGuard « road-warrior » relayé par le serveur du site me donne Proxmox et Wazuh de n'importe où, sans ouvrir le lab sur Internet",
     ],
     decisions: [
       { choice: "Router plutôt que ponter", why: "En Wi-Fi, une seule adresse MAC est acceptée : l'hôte devient routeur, comme une box à la maison." },
       { choice: "Séparer SOC et victimes", why: "Comme en entreprise : une victime compromise ne doit jamais pouvoir atteindre le SIEM." },
       { choice: "Versions fixées, jamais latest", why: "« latest » pointait vers une version abandonnée : savoir exactement ce qui tourne, c'est la base." },
+      { choice: "Accès distant par le serveur du site, pas par mon VPN perso", why: "Administrer le lab de n'importe où sans jamais relier mon identité à mon VPN anonyme : les deux mondes restent séparés." },
     ],
     proof: [
       "Treize rapports d'analyse : quatre tirés des vraies alertes du serveur de production, neuf issus d'attaques rejouées dans le lab (web et Windows)",
