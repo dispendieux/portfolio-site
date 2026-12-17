@@ -137,9 +137,9 @@ export const projects: Project[] = [
   {
     slug: "homelab-soc",
     name: "homelab-soc",
-    tagline: "Un mini-SOC sur un vieux portable : Proxmox, réseaux segmentés, SIEM Wazuh, et bientôt des attaques rejouées.",
+    tagline: "Un mini-SOC sur un vieux portable : Proxmox, réseaux segmentés, SIEM Wazuh, et des attaques rejouées puis détectées.",
     status: "wip",
-    tags: ["Proxmox VE", "Wazuh", "Segmentation", "Uptime Kuma", "MITRE ATT&CK"],
+    tags: ["Proxmox VE", "Wazuh", "Sysmon", "Segmentation", "MITRE ATT&CK"],
     context:
       "Un analyste SOC passe ses journées à lire des alertes, enquêter et rédiger. La meilleure preuve que je sais le faire, c'est de l'avoir déjà fait : construire l'infrastructure, l'attaquer, détecter et documenter.",
     built: [
@@ -150,8 +150,9 @@ export const projects: Project[] = [
       "Un conteneur LXC non privilégié avec Docker et Uptime Kuma pour superviser le lab",
       "Premier agent en production : le serveur de ce site, relié par un tunnel WireGuard dédié",
       "Une victime web DVWA (conteneur isolé, sauvegarde « propre » pour revenir en arrière) et un attaquant Kali sur mon réseau, qui ne voit que la zone victimes",
+      "Une victime Windows 10 instrumentée avec Sysmon (config SwiftOnSecurity : visibilité fine sur les processus, lignes de commande et le registre), isolée elle aussi dans la zone victimes",
       "Des règles de détection maison, testées avec wazuh-logtest puis en rejouant l'attaque",
-      "À venir : victime Windows (Sysmon), six autres scénarios ATT&CK, accès distant via mon VPN",
+      "À venir : accès distant au lab via mon VPN",
     ],
     decisions: [
       { choice: "Router plutôt que ponter", why: "En Wi-Fi, une seule adresse MAC est acceptée : l'hôte devient routeur, comme une box à la maison." },
@@ -159,10 +160,10 @@ export const projects: Project[] = [
       { choice: "Versions fixées, jamais latest", why: "« latest » pointait vers une version abandonnée : savoir exactement ce qui tourne, c'est la base." },
     ],
     proof: [
-      "Quatre rapports d'analyse tirés des vraies alertes du serveur de production, et un premier scénario d'attaque rejoué (IR-005, scan réseau T1046)",
-      "Sept incidents rencontrés et documentés : symptôme, hypothèse, vérification, correction, leçon",
-      "Un mot de passe vu sur une capture d'écran : considéré compromis et changé aussitôt",
-      "Scénario S1 fait : scan réseau (T1046) détecté par une règle maison de niveau 10. Prévus : force brute SSH et SMB (T1110), web shell (T1505.003), PowerShell encodé (T1059.001), compte admin créé (T1136.001)",
+      "Treize rapports d'analyse : quatre tirés des vraies alertes du serveur de production, neuf issus d'attaques rejouées dans le lab (web et Windows)",
+      "Côté web (DVWA) : scan réseau, force brute SSH, web shell, injection SQL, XSS et traversée de répertoire — six scénarios détectés, par des règles maison ou natives",
+      "Côté Windows (Sysmon) : PowerShell encodé (T1059.001), création d'un compte admin (T1136.001) et persistance par clé de registre (T1547.001) — trois scénarios détectés nativement",
+      "Sept règles de détection maison, écrites puis validées en rejouant l'attaque ; un mot de passe vu sur une capture considéré compromis et changé aussitôt",
     ],
   },
 ];

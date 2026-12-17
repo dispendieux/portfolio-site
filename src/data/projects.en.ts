@@ -108,8 +108,8 @@ const en: Record<string, Text> = {
     ],
   },
   "homelab-soc": {
-    tagline: "A mini-SOC on an old laptop: Proxmox, segmented networks, Wazuh SIEM, and soon replayed attacks.",
-    tags: ["Proxmox VE", "Wazuh", "Segmentation", "Uptime Kuma", "MITRE ATT&CK"],
+    tagline: "A mini-SOC on an old laptop: Proxmox, segmented networks, Wazuh SIEM, and replayed attacks that get detected.",
+    tags: ["Proxmox VE", "Wazuh", "Sysmon", "Segmentation", "MITRE ATT&CK"],
     context:
       "A SOC analyst spends the day reading alerts, investigating and writing. The best proof that I can do it is to have done it already: build the infrastructure, attack it, detect and document.",
     built: [
@@ -120,8 +120,9 @@ const en: Record<string, Text> = {
       "An unprivileged LXC container with Docker and Uptime Kuma to monitor the lab",
       "First production agent: this site's server, linked by a dedicated WireGuard tunnel",
       "A DVWA web victim (isolated container, clean backup to roll back) and a Kali attacker on my network that only sees the victims' zone",
+      "A Windows 10 victim instrumented with Sysmon (SwiftOnSecurity config: fine visibility on processes, command lines and the registry), isolated in the victims' zone too",
       "Custom detection rules, tested with wazuh-logtest and then by replaying the attack",
-      "Coming next: Windows victim (Sysmon), six more ATT&CK scenarios, remote access through my VPN",
+      "Coming next: remote access to the lab through my VPN",
     ],
     decisions: [
       { choice: "Route rather than bridge", why: "Over Wi-Fi only one MAC address is accepted: the host becomes a router, like a home box." },
@@ -129,10 +130,10 @@ const en: Record<string, Text> = {
       { choice: "Pinned versions, never latest", why: "\"latest\" pointed to an abandoned version: knowing exactly what runs is the basics." },
     ],
     proof: [
-      "Four analysis reports drawn from the production server's real alerts, and a first replayed attack scenario (IR-005, network scan T1046)",
-      "Seven incidents met and documented: symptom, hypothesis, check, fix, lesson",
-      "A password seen on a screenshot: treated as compromised and changed at once",
-      "Scenario S1 done: network scan (T1046) caught by a custom level-10 rule. Planned: SSH and SMB brute force (T1110), web shell (T1505.003), encoded PowerShell (T1059.001), admin account created (T1136.001)",
+      "Thirteen analysis reports: four drawn from the production server's real alerts, nine from attacks replayed in the lab (web and Windows)",
+      "On the web side (DVWA): network scan, SSH brute force, web shell, SQL injection, XSS and directory traversal — six scenarios detected, by custom or native rules",
+      "On the Windows side (Sysmon): encoded PowerShell (T1059.001), admin account creation (T1136.001) and registry Run-key persistence (T1547.001) — three scenarios natively detected",
+      "Seven custom detection rules, written then validated by replaying the attack; a password seen on a screenshot treated as compromised and changed at once",
     ],
   },
 };
