@@ -120,14 +120,33 @@ jobs:
       - name: Signer l'image
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: cosign sign --yes "$IMAGE@$DIGEST"
+        run: |
+          # Sigstore (rekor/fulcio) est un service public parfois lent : on réessaie
+          # pour ne pas échouer le pipeline sur une coupure réseau passagère.
+          retry() {
+            for i in 1 2 3; do
+              "$@" && return 0
+              echo "::warning::échec de signature (tentative $i/3), nouvelle tentative dans $((i * 20))s…"
+              sleep $((i * 20))
+            done
+            return 1
+          }
+          retry cosign sign --yes --timeout 5m "$IMAGE@$DIGEST"
       - name: Générer et signer le SBOM (liste de tout ce que contient l'image)
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
+          retry() {
+            for i in 1 2 3; do
+              "$@" && return 0
+              echo "::warning::échec d'attestation (tentative $i/3), nouvelle tentative dans $((i * 20))s…"
+              sleep $((i * 20))
+            done
+            return 1
+          }
           "$PIPELINE_DIR"/scripts/install-tools.sh trivy
           .bin/trivy image --quiet --format cyclonedx --output sbom.cdx.json "$IMAGE@$DIGEST"
-          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$IMAGE@$DIGEST"
+          retry cosign attest --yes --timeout 5m --type cyclonedx --predicate sbom.cdx.json "$IMAGE@$DIGEST"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
