@@ -111,7 +111,7 @@ const en: Record<string, Text> = {
   },
   "homelab-soc": {
     tagline: "A mini-SOC on an old laptop: Proxmox, segmented networks, Wazuh SIEM, and replayed attacks that get detected.",
-    tags: ["Proxmox VE", "Wazuh", "Sysmon", "Segmentation", "MITRE ATT&CK"],
+    tags: ["Proxmox VE", "Wazuh", "Sysmon", "Active Directory", "Segmentation", "MITRE ATT&CK"],
     context:
       "A SOC analyst spends the day reading alerts, investigating and writing. The best proof that I can do it is to have done it already: build the infrastructure, attack it, detect and document.",
     built: [
@@ -123,6 +123,7 @@ const en: Record<string, Text> = {
       "First production agent: this site's server, linked by a dedicated WireGuard tunnel",
       "A DVWA web victim (isolated container, clean backup to roll back) and a Kali attacker on my network that only sees the victims' zone",
       "A Windows 10 victim instrumented with Sysmon (SwiftOnSecurity config: fine visibility on processes, command lines and the registry), isolated in the victims' zone too",
+      "A Windows Server 2022 domain controller (corp.lab domain) with test accounts, advanced audit policies via GPO and a Wazuh agent, to replay the Active Directory attack chain (spraying → Kerberoasting → DCSync)",
       "Custom detection rules, tested with wazuh-logtest and then by replaying the attack",
       "Remote access to the lab from my phone: a \"road-warrior\" WireGuard tunnel relayed by the site's server gives me Proxmox and Wazuh from anywhere, without exposing the lab on the Internet",
     ],
@@ -133,10 +134,11 @@ const en: Record<string, Text> = {
       { choice: "Remote access through the site's server, not my personal VPN", why: "Administering the lab from anywhere without ever linking my identity to my anonymous VPN: the two worlds stay separate." },
     ],
     proof: [
-      "Thirteen analysis reports: four drawn from the production server's real alerts, nine from attacks replayed in the lab (web and Windows)",
+      "Sixteen analysis reports: four drawn from the production server's real alerts, twelve from attacks replayed in the lab (web, Windows and Active Directory)",
       "On the web side (DVWA): network scan, SSH brute force, web shell, SQL injection, XSS and directory traversal — six scenarios detected, by custom or native rules",
       "On the Windows side (Sysmon): encoded PowerShell (T1059.001), admin account creation (T1136.001) and registry Run-key persistence (T1547.001) — three scenarios natively detected",
-      "Seven custom detection rules, written then validated by replaying the attack; a password seen on a screenshot treated as compromised and changed at once",
+      "On the Active Directory side (corp.lab DC): full chain of password spraying (T1110.003), Kerberoasting (T1558.003) and DCSync (T1003.006) — three scenarios replayed and detected by custom rules (100200/100210/100220)",
+      "Ten custom detection rules, written then validated by replaying the attack — two AD detections unblocked by a real investigation of the Wazuh rule engine (shadowing by a native rule); a password seen on a screenshot treated as compromised and changed at once",
     ],
   },
 };

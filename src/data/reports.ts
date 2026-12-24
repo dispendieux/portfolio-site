@@ -677,4 +677,149 @@ export const reports: Report[] = [
     lesson:
       "Toutes les attaques ne crient pas de la même façon : une persistance par clé Run, techniquement banale car proche d'une action légitime, ne déclenche qu'un niveau modéré. La détection ne suffit pas — c'est le tri de l'analyste, aidé par un bon capteur (Sysmon), qui transforme un signal discret en incident traité.",
   },
+  {
+    slug: "ir-014-password-spraying-ad",
+    id: "IR-014",
+    title: "Scénario Active Directory : password spraying sur le domaine",
+    date: "24 décembre 2026",
+    severity: "moyenne",
+    verdict: "Exercice : détecté (règle maison 100200, niveau 10)",
+    tags: ["Homelab", "Active Directory", "Purple team", "Wazuh 100200", "4776", "Password spraying", "T1110.003"],
+    summary:
+      "Premier scénario sur mon nouveau contrôleur de domaine. Le password spraying, c'est l'inverse de la force brute classique : au lieu d'essayer mille mots de passe sur un compte (qui se bloque vite), l'attaquant essaie un seul mot de passe plausible sur beaucoup de comptes. Depuis Kali, je teste « Hiver2026! » sur toute une liste d'utilisateurs du domaine corp.lab. Un seul compte cède (alice.martin). Côté SIEM, chaque échec remonte en 4776 ; ma règle maison 100200 corrèle « plusieurs comptes différents en échec en peu de temps » et lève une alerte de niveau 10.",
+    context:
+      "Le password spraying (MITRE T1110.003) contourne les verrouillages de compte : en n'essayant qu'un ou deux mots de passe par compte, l'attaquant reste sous le seuil de blocage, mais balaie tout l'annuaire. C'est l'une des premières techniques d'un attaquant qui a déjà un pied sur le réseau et veut un compte valide. Difficulté pour la détection : chaque échec isolé est banal (un utilisateur se trompe) — ce qui trahit l'attaque, c'est le motif : beaucoup de comptes différents qui échouent presque en même temps, depuis une même source.",
+    timeline: [
+      { t: "T0", e: "Depuis Kali (zone victimes) : nxc smb 10.20.0.20 -u users.txt -p 'Hiver2026!' --continue-on-success" },
+      { t: "T0", e: "Le contrôleur de domaine valide chaque identifiant : succès pour alice.martin, échec pour les autres (bob.durand, chloe.petit, svc-sql…)" },
+      { t: "T0 + qq s", e: "Sur le DC, chaque échec NTLM génère un événement 4776 (« validation des informations d'identification »), statut 0xc000006a, avec le nom du compte visé" },
+      { t: "T0 + qq s", e: "Wazuh : règle native 60104 (niveau 5) par échec, puis ma règle 100200 (niveau 10) quand 3 comptes différents échouent en moins de 120 s" },
+    ],
+    investigation: [
+      {
+        q: "Pourquoi des événements 4776, et pas les 4625/4771 attendus ?",
+        a: "C'est le piège de ce scénario. On s'attend à du 4625 (échec d'ouverture de session) ou du 4771 (pré-authentification Kerberos échouée). Mais nxc passe par SMB/NTLM : le DC journalise alors un 4776, « l'ordinateur a tenté de valider les informations d'identification d'un compte », avec un code d'erreur 0xc000006a (mauvais mot de passe). Leçon pratique : il faut vérifier dans le SIEM quel événement l'attaque génère réellement, pas celui qu'on imagine.",
+      },
+      {
+        q: "Comment distinguer un spraying d'un simple utilisateur distrait ?",
+        a: "Par la corrélation. Un échec sur un compte, c'est du bruit. Ma règle 100200 ne se déclenche que si plusieurs comptes DIFFÉRENTS échouent dans une courte fenêtre. Techniquement, elle s'appuie sur la règle native des échecs (if_matched_sid 60104), filtre l'événement 4776, et utilise un champ différent (different_field sur le nom du compte visé) avec une fréquence de 3 comptes en 120 secondes. C'est exactement la signature du spraying : un mot de passe, beaucoup de comptes.",
+      },
+      {
+        q: "Qu'est-ce qui rend alice.martin vulnérable ?",
+        a: "Un mot de passe faible et « devinable » : « Hiver2026! » respecte la politique de complexité (majuscule, chiffre, caractère spécial) mais suit un schéma ultra-courant saison+année. Les deux autres comptes utilisateurs, avec des mots de passe réellement aléatoires, résistent. C'est tout l'intérêt du spraying : il ne casse pas un mot de passe, il trouve le maillon faible.",
+      },
+      {
+        q: "Et en production, comment on s'en protège ?",
+        a: "MFA (le mot de passe seul ne suffit plus), politique de mots de passe interdisant les schémas courants, verrouillage intelligent, et surveillance du motif « 1 source → N comptes » — exactement ce que fait cette règle. Côté Blue Team, c'est un signal à haute valeur : il précède souvent une compromission réussie.",
+      },
+    ],
+    mitre: [
+      { id: "T1110.003", name: "Brute Force: Password Spraying", note: "Un mot de passe plausible testé sur de nombreux comptes du domaine ; détecté par corrélation (règle maison 100200, niveau 10) sur les événements 4776" },
+    ],
+    actions: [
+      "Fait : spraying rejoué depuis Kali (nxc/SMB) contre le DC corp.lab ; alice.martin (mot de passe faible) compromise, les comptes à mot de passe fort résistent",
+      "Détection : règle maison 100200 (niveau 10, T1110.003) — corrèle 3 comptes différents en échec (4776) en moins de 120 s depuis une même source",
+      "Leçon de terrain : l'attaque génère du 4776 (NTLM) et non du 4625/4771 — toujours vérifier l'événement réel dans le SIEM",
+      "Durcissement (hors exercice) : MFA, interdiction des mots de passe à schéma saison+année, verrouillage, supervision du motif 1→N",
+    ],
+    lesson:
+      "La force d'une détection n'est pas dans l'événement unique mais dans la corrélation : un échec est du bruit, dix comptes qui échouent ensemble depuis une source sont une attaque. Et avant d'écrire une règle, on regarde quel événement l'attaque produit vraiment — ici 4776, pas celui qu'on attendait.",
+  },
+  {
+    slug: "ir-015-kerberoasting-ad",
+    id: "IR-015",
+    title: "Scénario Active Directory : Kerberoasting (et la règle qui refusait de se déclencher)",
+    date: "24 décembre 2026",
+    severity: "élevée",
+    verdict: "Exercice : détecté après investigation (règle 100210, niveau 12)",
+    tags: ["Homelab", "Active Directory", "Kerberos", "Wazuh 100210", "4769", "RC4", "Kerberoasting", "T1558.003"],
+    summary:
+      "Avec un simple compte de domaine, un attaquant peut demander un « ticket de service » Kerberos pour n'importe quel compte de service, puis casser son mot de passe hors ligne, tranquillement. C'est le Kerberoasting. Je le rejoue contre svc-sql et je récupère son mot de passe (« Password1 ») en quelques secondes. Mais le plus instructif a été la détection : ma règle était correcte et ne se déclenchait pas. L'enquête a révélé qu'une règle native de Wazuh « volait » l'événement — un vrai problème de detection engineering, résolu puis validé (niveau 12).",
+    context:
+      "Kerberoasting (MITRE T1558.003) exploite un mécanisme normal de Kerberos : tout utilisateur authentifié peut demander un ticket de service (TGS) pour un compte qui porte un SPN (Service Principal Name). Ce ticket est chiffré avec le hash du mot de passe du compte de service. Si l'attaquant force le serveur à le lui donner en RC4 (type de chiffrement 0x17, plus faible qu'AES), il peut tester des millions de mots de passe hors ligne jusqu'à retrouver celui du compte. Aucune alerte « échec » ne se déclenche : la demande de ticket, elle, est parfaitement légitime.",
+    timeline: [
+      { t: "T0", e: "Depuis Kali : impacket-GetUserSPNs -dc-ip 10.20.0.20 corp.lab/alice.martin:'…' -request" },
+      { t: "T0", e: "Le DC renvoie un ticket de service pour svc-sql, au format $krb5tgs$23$ (le 23 = RC4)" },
+      { t: "T0 + s", e: "Craquage hors ligne : john --format=krb5tgs avec rockyou → mot de passe retrouvé : « Password1 » (hashcat refusait, manque de mémoire GPU sur le Kali du lab — john fait le travail en CPU)" },
+      { t: "Détection", e: "Sur le DC : événement 4769 (ticket de service demandé) avec ticketEncryptionType 0x17 et serviceName svc-sql — mais AUCUNE alerte côté Wazuh malgré une règle en place" },
+      { t: "Après correction", e: "Attaque rejouée : règle 100210 « Kerberoasting probable » niveau 12 déclenchée" },
+    ],
+    investigation: [
+      {
+        q: "Comment détecter une demande de ticket qui est… normale ?",
+        a: "On ne détecte pas la demande, on détecte l'anomalie dans la demande. Le signal d'alarme du Kerberoasting, c'est un ticket de service demandé en RC4 (ticketEncryptionType = 0x17) alors que le domaine sait faire de l'AES (0x12). Ma règle 100210 cible donc : événement 4769 + chiffrement 0x17 + un nom de service qui n'est pas krbtgt. C'est précis et peu bruyant.",
+      },
+      {
+        q: "La règle était correcte… mais rien ne sortait. Pourquoi ?",
+        a: "Le cœur de l'enquête. D'abord, j'ai prouvé que l'événement arrivait bien : en activant l'archivage de tous les événements reçus par le manager (logall_json), j'ai retrouvé mon 4769 svc-sql, correctement décodé. Donc ni l'agent ni l'ingestion n'étaient en cause. Le problème était dans le moteur de règles : une règle native, 92651 (« Successful Remote Logon », niveau 0), attrape TOUT événement de connexion réussie venant d'une IP distante — donc mon 4769 venu de Kali. Comme Wazuh descend dans le premier enfant qui correspond, 92651 « prenait » l'événement et le rabaissait au niveau 0, avant même que ma règle soit évaluée.",
+      },
+      {
+        q: "Comment l'as-tu confirmé, et corrigé ?",
+        a: "Confirmé en comparant : les 4769 des comptes machine (venus de l'adresse locale ::1) remontaient, mais pas ceux venus de Kali (une IP distante) — exactement le critère de 92651. Corrigé en « rattachant » ma règle 100210 à 92651 (if_sid 92651) au lieu de la règle générique 60106 : désormais, quand 92651 reconnaît la connexion distante, Wazuh évalue ma règle juste après, qui requalifie l'événement en Kerberoasting niveau 12. Attaque rejouée : alerte au rendez-vous.",
+      },
+      {
+        q: "Qu'est-ce que ça apprend sur le métier de detection engineer ?",
+        a: "Qu'une règle « juste » sur le papier peut être silencieuse à cause de l'ordre d'évaluation des règles. Le bon réflexe n'est pas de bidouiller au hasard : on isole la panne étape par étape (l'événement est-il généré ? reçu ? décodé ? quelle règle le capte ?), avec les bons outils (logall_json, l'inspection du jeu de règles natif). C'est de l'investigation, comme sur un incident réel.",
+      },
+    ],
+    mitre: [
+      { id: "T1558.003", name: "Steal or Forge Kerberos Tickets: Kerberoasting", note: "Ticket de service (4769) demandé en RC4 (0x17) pour svc-sql, cassé hors ligne (john) ; détecté par la règle maison 100210 (niveau 12) après correction de l'ancrage" },
+    ],
+    actions: [
+      "Fait : Kerberoasting rejoué (impacket-GetUserSPNs) contre svc-sql ; ticket RC4 extrait et mot de passe « Password1 » cassé hors ligne avec john",
+      "Détection : règle maison 100210 (niveau 12, T1558.003) — 4769 + chiffrement RC4 (0x17) + service ≠ krbtgt",
+      "Investigation : règle silencieuse diagnostiquée (logall_json + inspection du jeu de règles) → cause = la règle native 92651 captait l'événement avant la mienne ; corrigé par un ré-ancrage (if_sid 92651)",
+      "Durcissement (hors exercice) : comptes de service en gMSA (mots de passe longs et tournants), désactiver RC4 au profit d'AES, surveiller les demandes de TGS en RC4",
+    ],
+    lesson:
+      "Deux leçons en une. Côté attaque : un compte de service à mot de passe faible met tout le domaine en danger, sans bruit. Côté défense : une règle correcte peut rester muette à cause de l'ordre des règles — savoir isoler la panne (événement généré, reçu, décodé, capté par quelle règle) est une compétence de detection engineer à part entière.",
+  },
+  {
+    slug: "ir-016-dcsync-ad",
+    id: "IR-016",
+    title: "Scénario Active Directory : DCSync, le vol des secrets du domaine",
+    date: "24 décembre 2026",
+    severity: "élevée",
+    verdict: "Exercice : détecté (règle maison 100220, niveau 12)",
+    tags: ["Homelab", "Active Directory", "DCSync", "Wazuh 100220", "4662", "Réplication", "T1003.006"],
+    summary:
+      "Le scénario le plus grave : DCSync. En se faisant passer pour un contrôleur de domaine, un attaquant qui a assez de droits demande au vrai DC de lui « répliquer » les secrets de l'annuaire — c'est-à-dire tous les hash de mots de passe, dont celui du compte krbtgt, la clé maîtresse qui permet de forger des tickets en or (Golden Ticket). Je le rejoue avec secretsdump : tous les hash du domaine tombent, krbtgt compris. La réplication étant un mécanisme normal entre DC, la détecter demande une règle fine sur l'événement 4662 — validée ici au niveau 12.",
+    context:
+      "DCSync (MITRE T1003.006) abuse du protocole de réplication d'Active Directory (DRSUAPI). Normalement, les contrôleurs de domaine se synchronisent entre eux en se répliquant les données de l'annuaire. Un compte disposant des droits « DS-Replication-Get-Changes » (par défaut : les administrateurs du domaine) peut déclencher cette réplication depuis n'importe quelle machine. Résultat : on obtient les hash de tous les comptes sans jamais toucher au DC en tant que tel, ni déposer d'outil dessus. Récupérer le hash de krbtgt, c'est obtenir les clés du royaume : il permet de forger des tickets Kerberos valides pour n'importe qui, indéfiniment.",
+    timeline: [
+      { t: "T0", e: "Depuis Kali : impacket-secretsdump -just-dc-ntlm 'corp.lab/administrateur@10.20.0.20'" },
+      { t: "T0", e: "Le DC accepte la réplication et renvoie tous les hash NTLM : administrateur (500), krbtgt (502), alice.martin, bob.durand, svc-sql…" },
+      { t: "T0", e: "Sur le DC : événements 4662 (« opération sur un objet ») avec les GUID de réplication 1131f6aa (Get-Changes) et 1131f6ad (Get-Changes-All), demandés par le compte Administrateur" },
+      { t: "Détection", e: "Wazuh : règle maison 100220 « DCSync possible (réplication des secrets AD) » niveau 12, T1003.006" },
+    ],
+    investigation: [
+      {
+        q: "Comment repérer une réplication, puisque c'est un mécanisme légitime ?",
+        a: "Par deux indices combinés. D'abord, l'événement 4662 doit porter les GUID des droits de réplication sensibles : 1131f6aa-… (DS-Replication-Get-Changes) et 1131f6ad-… (…-All). Ensuite — et c'est ce qui fait la différence — ce droit doit être exercé par un compte qui n'est PAS un contrôleur de domaine. Une vraie réplication est faite par un DC (compte machine finissant par $). Ici, c'est le compte « Administrateur » (un utilisateur) : l'anomalie saute aux yeux.",
+      },
+      {
+        q: "Comment cette logique est-elle traduite dans la règle ?",
+        a: "La règle 100220 cible : événement 4662 + le champ properties contenant un des deux GUID de réplication + un nom de compte qui ne finit pas par « $ » (donc pas un DC). Ces trois conditions ensemble sont très spécifiques au DCSync — en production mono-DC comme ici, il n'y a aucune réplication légitime, donc zéro faux positif attendu.",
+      },
+      {
+        q: "Il a fallu un ajustement technique pour cette règle ?",
+        a: "Oui, instructif. Aucune règle native ne gère le 4662 : j'ai d'abord essayé de rattacher ma règle directement au décodeur des événements Windows, mais elle restait muette — l'événement était « consommé » par la règle de base. En inspectant la chaîne de règles, j'ai vu que mon 4662 (un succès d'audit) correspond à la règle native 60103 (« Windows audit success event »), qui n'a aucun enfant pour le 4662. En rattachant ma règle à 60103, elle devient la seule à correspondre : l'alerte sort au niveau 12. Même méthode que pour le Kerberoasting : trouver la bonne règle parente.",
+      },
+      {
+        q: "Pourquoi c'est l'attaque la plus critique du lab ?",
+        a: "Parce qu'elle donne tout. Avec le hash de krbtgt, un attaquant forge un Golden Ticket : un ticket Kerberos valide pour n'importe quel compte, y compris un admin, qui survit même à un changement de mot de passe des utilisateurs. La seule vraie remédiation après un DCSync avéré est de réinitialiser krbtgt deux fois. D'où l'importance de détecter la réplication anormale au moment où elle se produit.",
+      },
+    ],
+    mitre: [
+      { id: "T1003.006", name: "OS Credential Dumping: DCSync", note: "Réplication DRSUAPI déclenchée par un compte non-DC ; événements 4662 portant les GUID 1131f6aa / 1131f6ad ; détecté par la règle maison 100220 (niveau 12)" },
+    ],
+    actions: [
+      "Fait : DCSync rejoué (impacket-secretsdump) depuis Kali ; tous les hash du domaine extraits, krbtgt (502) compris",
+      "Détection : règle maison 100220 (niveau 12, T1003.006) — 4662 + GUID de réplication (1131f6aa/1131f6ad) + compte qui n'est pas un DC",
+      "Pré-requis mis en place : audit de l'accès au service d'annuaire (4662) activé par GPO, et SACL de réplication sur la racine du domaine",
+      "Durcissement (hors exercice) : limiter strictement les droits de réplication, surveiller tout 4662 de réplication hors DC, et en cas de DCSync avéré, réinitialiser krbtgt deux fois",
+    ],
+    lesson:
+      "DCSync illustre pourquoi « administrateur du domaine » est un pouvoir à protéger comme un trésor : ce droit suffit à aspirer tous les secrets, krbtgt compris, sans poser le pied sur le DC. Côté détection, la clé est de distinguer la réplication légitime (entre DC) de la réplication abusive (par un compte utilisateur) — une règle de trois conditions bien choisies.",
+  },
 ];

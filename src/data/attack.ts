@@ -160,6 +160,27 @@ export const tactics: Tactic[] = [
         href: "/rapports/ir-006-force-brute-ssh-homelab/",
       },
       {
+        id: "T1110.003",
+        name: "Brute Force: Password Spraying",
+        status: "teste",
+        how: { fr: "Homelab AD (IR-014) : un mot de passe testé sur de nombreux comptes du domaine ; règle maison 100200 (niveau 10) qui corrèle 3 comptes différents en échec (4776) en moins de 120 s", en: "AD homelab (IR-014): one password tried across many domain accounts; custom rule 100200 (level 10) correlating 3 different accounts failing (4776) within 120 s" },
+        href: "/rapports/ir-014-password-spraying-ad/",
+      },
+      {
+        id: "T1558.003",
+        name: "Steal or Forge Kerberos Tickets: Kerberoasting",
+        status: "teste",
+        how: { fr: "Homelab AD (IR-015) : ticket de service (4769) demandé en RC4 (0x17) pour svc-sql, cassé hors ligne ; règle maison 100210 (niveau 12), déclenchée après correction d'un court-circuit par une règle native", en: "AD homelab (IR-015): service ticket (4769) requested in RC4 (0x17) for svc-sql, cracked offline; custom rule 100210 (level 12), fired after fixing a native-rule shadowing" },
+        href: "/rapports/ir-015-kerberoasting-ad/",
+      },
+      {
+        id: "T1003.006",
+        name: "OS Credential Dumping: DCSync",
+        status: "teste",
+        how: { fr: "Homelab AD (IR-016) : réplication DRSUAPI (secretsdump) déclenchée par un compte non-DC ; règle maison 100220 (niveau 12) sur l'événement 4662 + GUID de réplication (1131f6aa/1131f6ad)", en: "AD homelab (IR-016): DRSUAPI replication (secretsdump) triggered by a non-DC account; custom rule 100220 (level 12) on event 4662 + replication GUIDs (1131f6aa/1131f6ad)" },
+        href: "/rapports/ir-016-dcsync-ad/",
+      },
+      {
         id: "T1552.001",
         name: "Credentials In Files",
         status: "bloque",
