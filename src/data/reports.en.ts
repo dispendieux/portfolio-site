@@ -621,6 +621,142 @@ const en: Record<string, Text> = {
     lesson:
       "Not all attacks shout the same way: a Run-key persistence, technically mundane because close to a legitimate action, fires only a moderate level. Detection is not enough — it is the analyst's triage, helped by a good sensor (Sysmon), that turns a quiet signal into a handled incident.",
   },
+  "ir-014-password-spraying-ad": {
+    title: "Active Directory scenario: password spraying across the domain",
+    date: "24 December 2026",
+    verdict: "Exercise: detected (custom rule 100200, level 10)",
+    tags: ["Homelab", "Active Directory", "Purple team", "Wazuh 100200", "4776", "Password spraying", "T1110.003"],
+    summary:
+      "First scenario on my new domain controller. Password spraying is the opposite of classic brute force: instead of trying a thousand passwords on one account (which locks out fast), the attacker tries a single plausible password across many accounts. From Kali, I test \"Hiver2026!\" against a whole list of corp.lab users. One account gives way (alice.martin). On the SIEM side, each failure shows up as a 4776; my custom rule 100200 correlates \"several different accounts failing in a short window\" and raises a level-10 alert.",
+    context:
+      "Password spraying (MITRE T1110.003) bypasses account lockout: by trying only one or two passwords per account, the attacker stays below the lockout threshold while sweeping the whole directory. It is one of the first moves of an attacker already on the network who wants a valid account. The detection challenge: each isolated failure is mundane (a user mistypes) — what gives the attack away is the pattern: many different accounts failing almost at once, from a single source.",
+    timeline: [
+      { t: "T0", e: "From Kali (victims' zone): nxc smb 10.20.0.20 -u users.txt -p 'Hiver2026!' --continue-on-success" },
+      { t: "T0", e: "The domain controller validates each credential: success for alice.martin, failure for the others (bob.durand, chloe.petit, svc-sql…)" },
+      { t: "T0 + few s", e: "On the DC, each NTLM failure generates a 4776 event (\"credential validation\"), status 0xc000006a, with the targeted account name" },
+      { t: "T0 + few s", e: "Wazuh: native rule 60104 (level 5) per failure, then my rule 100200 (level 10) when 3 different accounts fail within 120 s" },
+    ],
+    investigation: [
+      {
+        q: "Why 4776 events, and not the expected 4625/4771?",
+        a: "That is the trap of this scenario. You expect 4625 (logon failure) or 4771 (Kerberos pre-auth failure). But nxc goes through SMB/NTLM: the DC then logs a 4776, \"the computer attempted to validate the credentials of an account\", with error code 0xc000006a (bad password). Practical lesson: always check in the SIEM which event the attack actually produces, not the one you imagine.",
+      },
+      {
+        q: "How do you tell spraying apart from a distracted user?",
+        a: "By correlation. One failure on one account is noise. My rule 100200 only fires if several DIFFERENT accounts fail within a short window. Technically, it builds on the native failure rule (if_matched_sid 60104), filters the 4776 event, and uses a different field (different_field on the targeted account name) with a frequency of 3 accounts in 120 seconds. That is exactly the spraying signature: one password, many accounts.",
+      },
+      {
+        q: "What makes alice.martin vulnerable?",
+        a: "A weak, guessable password: \"Hiver2026!\" meets the complexity policy (uppercase, digit, special character) but follows the ultra-common season+year pattern. The other two user accounts, with truly random passwords, hold. That is the whole point of spraying: it does not crack a password, it finds the weak link.",
+      },
+      {
+        q: "And in production, how do you defend against it?",
+        a: "MFA (the password alone no longer suffices), a password policy banning common patterns, smart lockout, and watching the \"one source → N accounts\" pattern — exactly what this rule does. For the Blue Team it is a high-value signal: it often precedes a successful compromise.",
+      },
+    ],
+    mitre: [
+      { id: "T1110.003", name: "Brute Force: Password Spraying", note: "One plausible password tried across many domain accounts; detected by correlation (custom rule 100200, level 10) on 4776 events" },
+    ],
+    actions: [
+      "Done: spraying replayed from Kali (nxc/SMB) against the corp.lab DC; alice.martin (weak password) compromised, strong-password accounts hold",
+      "Detection: custom rule 100200 (level 10, T1110.003) — correlates 3 different accounts failing (4776) within 120 s from a single source",
+      "Field lesson: the attack produces 4776 (NTLM), not 4625/4771 — always check the real event in the SIEM",
+      "Hardening (outside the exercise): MFA, ban season+year password patterns, lockout, monitor the 1→N pattern",
+    ],
+    lesson:
+      "The strength of a detection is not in the single event but in the correlation: one failure is noise, ten accounts failing together from one source are an attack. And before writing a rule, you check which event the attack truly produces — here 4776, not the one expected.",
+  },
+  "ir-015-kerberoasting-ad": {
+    title: "Active Directory scenario: Kerberoasting (and the rule that refused to fire)",
+    date: "24 December 2026",
+    verdict: "Exercise: detected after investigation (rule 100210, level 12)",
+    tags: ["Homelab", "Active Directory", "Kerberos", "Wazuh 100210", "4769", "RC4", "Kerberoasting", "T1558.003"],
+    summary:
+      "With a plain domain account, an attacker can request a Kerberos \"service ticket\" for any service account, then crack its password offline, at leisure. That is Kerberoasting. I replay it against svc-sql and recover its password (\"Password1\") in seconds. But the most instructive part was the detection: my rule was correct and would not fire. The investigation revealed a native Wazuh rule \"stealing\" the event — a real detection-engineering problem, solved then validated (level 12).",
+    context:
+      "Kerberoasting (MITRE T1558.003) abuses a normal Kerberos mechanism: any authenticated user can request a service ticket (TGS) for an account that carries an SPN (Service Principal Name). That ticket is encrypted with the hash of the service account's password. If the attacker forces the server to hand it over in RC4 (encryption type 0x17, weaker than AES), they can test millions of passwords offline until they recover the account's one. No \"failure\" alert fires: the ticket request itself is perfectly legitimate.",
+    timeline: [
+      { t: "T0", e: "From Kali: impacket-GetUserSPNs -dc-ip 10.20.0.20 corp.lab/alice.martin:'…' -request" },
+      { t: "T0", e: "The DC returns a service ticket for svc-sql, in $krb5tgs$23$ format (23 = RC4)" },
+      { t: "T0 + s", e: "Offline cracking: john --format=krb5tgs with rockyou → password recovered: \"Password1\" (hashcat refused, not enough GPU memory on the lab's Kali — john does the job on CPU)" },
+      { t: "Detection", e: "On the DC: event 4769 (service ticket requested) with ticketEncryptionType 0x17 and serviceName svc-sql — but NO Wazuh alert despite a rule in place" },
+      { t: "After fix", e: "Attack replayed: rule 100210 \"probable Kerberoasting\" level 12 fired" },
+    ],
+    investigation: [
+      {
+        q: "How do you detect a request that is… normal?",
+        a: "You don't detect the request, you detect the anomaly in it. The Kerberoasting red flag is a service ticket requested in RC4 (ticketEncryptionType = 0x17) when the domain can do AES (0x12). So my rule 100210 targets: event 4769 + encryption 0x17 + a service name that is not krbtgt. Precise and low-noise.",
+      },
+      {
+        q: "The rule was correct… yet nothing came out. Why?",
+        a: "The heart of the investigation. First, I proved the event did arrive: by enabling archiving of every event received by the manager (logall_json), I found my svc-sql 4769, correctly decoded. So neither the agent nor ingestion was at fault. The problem was in the rule engine: a native rule, 92651 (\"Successful Remote Logon\", level 0), catches ANY successful logon event coming from a remote IP — so my 4769 coming from Kali. Since Wazuh descends into the first matching child, 92651 \"took\" the event and downgraded it to level 0, before my rule was even evaluated.",
+      },
+      {
+        q: "How did you confirm it, and fix it?",
+        a: "Confirmed by comparison: the machine-account 4769s (from the local address ::1) showed up, but not those from Kali (a remote IP) — exactly 92651's criterion. Fixed by \"attaching\" my rule 100210 to 92651 (if_sid 92651) instead of the generic rule 60106: now, when 92651 recognises the remote logon, Wazuh evaluates my rule right after, which requalifies the event as Kerberoasting at level 12. Attack replayed: alert present.",
+      },
+      {
+        q: "What does this teach about the detection engineer's job?",
+        a: "That a rule that is \"right\" on paper can stay silent because of rule evaluation order. The right reflex is not random tinkering: you isolate the fault step by step (is the event generated? received? decoded? which rule catches it?), with the right tools (logall_json, inspecting the native ruleset). It is investigation, just like on a real incident.",
+      },
+    ],
+    mitre: [
+      { id: "T1558.003", name: "Steal or Forge Kerberos Tickets: Kerberoasting", note: "Service ticket (4769) requested in RC4 (0x17) for svc-sql, cracked offline (john); detected by custom rule 100210 (level 12) after fixing the anchor" },
+    ],
+    actions: [
+      "Done: Kerberoasting replayed (impacket-GetUserSPNs) against svc-sql; RC4 ticket extracted and password \"Password1\" cracked offline with john",
+      "Detection: custom rule 100210 (level 12, T1558.003) — 4769 + RC4 encryption (0x17) + service ≠ krbtgt",
+      "Investigation: silent rule diagnosed (logall_json + ruleset inspection) → cause = native rule 92651 caught the event before mine; fixed by re-anchoring (if_sid 92651)",
+      "Hardening (outside the exercise): service accounts as gMSA (long, rotating passwords), disable RC4 in favour of AES, monitor RC4 TGS requests",
+    ],
+    lesson:
+      "Two lessons in one. On attack: a service account with a weak password endangers the whole domain, silently. On defence: a correct rule can stay mute because of rule order — knowing how to isolate the fault (event generated, received, decoded, caught by which rule) is a detection-engineering skill in its own right.",
+  },
+  "ir-016-dcsync-ad": {
+    title: "Active Directory scenario: DCSync, stealing the domain's secrets",
+    date: "24 December 2026",
+    verdict: "Exercise: detected (custom rule 100220, level 12)",
+    tags: ["Homelab", "Active Directory", "DCSync", "Wazuh 100220", "4662", "Replication", "T1003.006"],
+    summary:
+      "The most serious scenario: DCSync. By impersonating a domain controller, an attacker with enough rights asks the real DC to \"replicate\" the directory's secrets — that is, every password hash, including that of the krbtgt account, the master key used to forge Golden Tickets. I replay it with secretsdump: every hash in the domain falls, krbtgt included. Since replication is a normal mechanism between DCs, detecting it takes a fine-grained rule on event 4662 — validated here at level 12.",
+    context:
+      "DCSync (MITRE T1003.006) abuses Active Directory's replication protocol (DRSUAPI). Normally domain controllers sync with each other by replicating directory data. An account holding the \"DS-Replication-Get-Changes\" rights (by default: domain admins) can trigger that replication from any machine. The result: you get every account's hash without ever touching the DC as such, or dropping a tool on it. Getting the krbtgt hash is getting the keys to the kingdom: it lets you forge valid Kerberos tickets for anyone, indefinitely.",
+    timeline: [
+      { t: "T0", e: "From Kali: impacket-secretsdump -just-dc-ntlm 'corp.lab/administrateur@10.20.0.20'" },
+      { t: "T0", e: "The DC accepts the replication and returns every NTLM hash: administrator (500), krbtgt (502), alice.martin, bob.durand, svc-sql…" },
+      { t: "T0", e: "On the DC: 4662 events (\"operation on an object\") with the replication GUIDs 1131f6aa (Get-Changes) and 1131f6ad (Get-Changes-All), requested by the Administrator account" },
+      { t: "Detection", e: "Wazuh: custom rule 100220 \"possible DCSync (replication of AD secrets)\" level 12, T1003.006" },
+    ],
+    investigation: [
+      {
+        q: "How do you spot a replication, since it is a legitimate mechanism?",
+        a: "Through two combined clues. First, the 4662 event must carry the GUIDs of the sensitive replication rights: 1131f6aa-… (DS-Replication-Get-Changes) and 1131f6ad-… (…-All). Then — and this makes the difference — that right must be exercised by an account that is NOT a domain controller. A real replication is performed by a DC (machine account ending in $). Here it is the \"Administrator\" account (a user): the anomaly is obvious.",
+      },
+      {
+        q: "How is that logic translated into the rule?",
+        a: "Rule 100220 targets: event 4662 + the properties field containing one of the two replication GUIDs + an account name that does not end in \"$\" (so not a DC). These three conditions together are very specific to DCSync — on a single-DC setup like this one there is no legitimate replication, so zero false positives expected.",
+      },
+      {
+        q: "Did this rule need a technical tweak?",
+        a: "Yes, instructive. No native rule handles 4662: I first tried attaching my rule directly to the Windows event decoder, but it stayed mute — the event was \"consumed\" by the base rule. Inspecting the rule chain, I saw my 4662 (an audit success) matches native rule 60103 (\"Windows audit success event\"), which has no child for 4662. By attaching my rule to 60103, it becomes the only match: the alert fires at level 12. Same method as for Kerberoasting: find the right parent rule.",
+      },
+      {
+        q: "Why is it the most critical attack of the lab?",
+        a: "Because it hands over everything. With the krbtgt hash, an attacker forges a Golden Ticket: a Kerberos ticket valid for any account, admin included, that survives even a user password change. The only real remediation after a confirmed DCSync is to reset krbtgt twice. Hence the importance of detecting abnormal replication as it happens.",
+      },
+    ],
+    mitre: [
+      { id: "T1003.006", name: "OS Credential Dumping: DCSync", note: "DRSUAPI replication triggered by a non-DC account; 4662 events carrying GUIDs 1131f6aa / 1131f6ad; detected by custom rule 100220 (level 12)" },
+    ],
+    actions: [
+      "Done: DCSync replayed (impacket-secretsdump) from Kali; every domain hash extracted, krbtgt (502) included",
+      "Detection: custom rule 100220 (level 12, T1003.006) — 4662 + replication GUID (1131f6aa/1131f6ad) + an account that is not a DC",
+      "Prerequisites in place: directory service access auditing (4662) enabled by GPO, and a replication SACL on the domain root",
+      "Hardening (outside the exercise): strictly limit replication rights, monitor any non-DC replication 4662, and after a confirmed DCSync, reset krbtgt twice",
+    ],
+    lesson:
+      "DCSync shows why \"domain admin\" is a power to guard like treasure: that single right is enough to siphon every secret, krbtgt included, without setting foot on the DC. For detection, the key is to tell legitimate replication (between DCs) from abusive replication (by a user account) — a rule of three well-chosen conditions.",
+  },
 };
 
 export const reports: Report[] = fr.map((r) => ({ ...r, ...(en[r.slug] ?? {}) }));

@@ -141,7 +141,7 @@ export const projects: Project[] = [
     name: "homelab-soc",
     tagline: "Un mini-SOC sur un vieux portable : Proxmox, réseaux segmentés, SIEM Wazuh, et des attaques rejouées puis détectées.",
     status: "wip",
-    tags: ["Proxmox VE", "Wazuh", "Sysmon", "Segmentation", "MITRE ATT&CK"],
+    tags: ["Proxmox VE", "Wazuh", "Sysmon", "Active Directory", "Segmentation", "MITRE ATT&CK"],
     context:
       "Un analyste SOC passe ses journées à lire des alertes, enquêter et rédiger. La meilleure preuve que je sais le faire, c'est de l'avoir déjà fait : construire l'infrastructure, l'attaquer, détecter et documenter.",
     built: [
@@ -153,6 +153,7 @@ export const projects: Project[] = [
       "Premier agent en production : le serveur de ce site, relié par un tunnel WireGuard dédié",
       "Une victime web DVWA (conteneur isolé, sauvegarde « propre » pour revenir en arrière) et un attaquant Kali sur mon réseau, qui ne voit que la zone victimes",
       "Une victime Windows 10 instrumentée avec Sysmon (config SwiftOnSecurity : visibilité fine sur les processus, lignes de commande et le registre), isolée elle aussi dans la zone victimes",
+      "Un contrôleur de domaine Windows Server 2022 (domaine corp.lab) avec comptes de test, politiques d'audit avancées par GPO et agent Wazuh, pour rejouer la chaîne d'attaque Active Directory (spraying → Kerberoasting → DCSync)",
       "Des règles de détection maison, testées avec wazuh-logtest puis en rejouant l'attaque",
       "Accès distant au lab depuis le téléphone : un tunnel WireGuard « road-warrior » relayé par le serveur du site me donne Proxmox et Wazuh de n'importe où, sans ouvrir le lab sur Internet",
     ],
@@ -163,10 +164,11 @@ export const projects: Project[] = [
       { choice: "Accès distant par le serveur du site, pas par mon VPN perso", why: "Administrer le lab de n'importe où sans jamais relier mon identité à mon VPN anonyme : les deux mondes restent séparés." },
     ],
     proof: [
-      "Treize rapports d'analyse : quatre tirés des vraies alertes du serveur de production, neuf issus d'attaques rejouées dans le lab (web et Windows)",
+      "Seize rapports d'analyse : quatre tirés des vraies alertes du serveur de production, douze issus d'attaques rejouées dans le lab (web, Windows et Active Directory)",
       "Côté web (DVWA) : scan réseau, force brute SSH, web shell, injection SQL, XSS et traversée de répertoire — six scénarios détectés, par des règles maison ou natives",
       "Côté Windows (Sysmon) : PowerShell encodé (T1059.001), création d'un compte admin (T1136.001) et persistance par clé de registre (T1547.001) — trois scénarios détectés nativement",
-      "Sept règles de détection maison, écrites puis validées en rejouant l'attaque ; un mot de passe vu sur une capture considéré compromis et changé aussitôt",
+      "Côté Active Directory (DC corp.lab) : chaîne complète password spraying (T1110.003), Kerberoasting (T1558.003) et DCSync (T1003.006) — trois scénarios rejoués et détectés par des règles maison (100200/100210/100220)",
+      "Dix règles de détection maison, écrites puis validées en rejouant l'attaque — dont deux détections AD débloquées par une vraie investigation du moteur de règles Wazuh (court-circuit par une règle native) ; un mot de passe vu sur une capture considéré compromis et changé aussitôt",
     ],
   },
 ];
