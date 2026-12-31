@@ -159,7 +159,11 @@ tr:last-child td { border-bottom: 0; }
 
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; min-height: auto; padding-top: 40px; }
-  nav a:not(:last-child):nth-child(n+3) { display: none; }
+  /* Plus de liens cachés : la nav défile horizontalement, proprement. */
+  .top { gap: 12px; }
+  nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: -6px -8px; padding: 6px 8px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { white-space: nowrap; }
   th:nth-child(3), td:nth-child(3) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -320,3 +324,54 @@ nav a[aria-current="page"]::after {
   .bar-row { grid-template-columns: 2.4em 1fr 4.6em; gap: 10px; }
   .bar-name { display: none; }
 }
+
+/* ======================================================================
+   Finition haut de gamme — pages secondaires (rapports, projets, 404…)
+   ====================================================================== */
+::selection { background: rgba(0, 255, 156, .26); color: #eafff5; }
+html { scrollbar-color: #223055 transparent; }
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-thumb { background: #1d2740; border-radius: 10px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: #2a3858; }
+
+/* Pages « case » : rythme de lecture, titres, listes */
+.case { line-height: 1.7; }
+.case h1 { letter-spacing: -.02em; }
+.case > p, .case li { max-width: 72ch; }
+.case h2 { margin-top: 46px; }
+.case > .badge { margin-bottom: 12px; }
+.subtitle { color: var(--ink); }
+
+/* Listes à puces maison (flèche néon), hors tags et légende */
+.case ul:not(.tags):not(.attack-legend) { list-style: none; padding-left: 0; display: grid; gap: 10px; }
+.case ul:not(.tags):not(.attack-legend) > li { position: relative; margin: 0; padding-left: 22px; }
+.case ul:not(.tags):not(.attack-legend) > li::before {
+  content: "\203A"; position: absolute; left: 5px; top: -1px; color: var(--green);
+  font-family: var(--mono); font-weight: 700;
+}
+.case ul:not(.tags) code { color: var(--cyan); }
+
+/* Métadonnées d'un rapport : encadré discret */
+.case .meta { padding: 14px 2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 16px 0 20px; }
+
+/* Étiquettes interactives */
+.case .tags li { transition: border-color .15s, color .15s, background .15s; }
+.case .tags li:hover { border-color: rgba(0, 229, 255, .45); color: var(--ink); background: rgba(0, 229, 255, .05); }
+
+/* Décisions / investigation : liseré + fond dégradé */
+.decisions div { background: linear-gradient(90deg, rgba(0, 229, 255, .06), transparent 62%); border-radius: 0 10px 10px 0; padding: 9px 0 9px 16px; }
+.decisions b { color: var(--cyan); margin-bottom: 2px; }
+
+/* Lignes de tableau survolées (chronologies, posture) */
+.case .panel tbody tr { transition: background .15s; }
+.case .panel tbody tr:hover td { background: rgba(255, 255, 255, .025); }
+
+/* Boutons de bas de page */
+.case .cta { margin-top: 44px; }
+
+/* Légende de couverture : puces plus nettes */
+.attack-legend .lg { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+
+/* Page 404 : centrée, chiffres monumentaux */
+.notfound { min-height: 62vh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; }
+.notfound h1 { font-size: clamp(4.5rem, 20vw, 11rem); margin: 0 0 6px; }
