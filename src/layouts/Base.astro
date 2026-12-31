@@ -45,6 +45,7 @@ const isFr = (seg: string) => toLang(path, "fr").startsWith(seg);
         <a href={href(lang, "/#projets")} aria-current={isFr("/projets") ? "page" : undefined}>{t.nav.projects}</a>
         <a href={href(lang, "/rapports/")} aria-current={isFr("/rapports") ? "page" : undefined}>{t.nav.reports}</a>
         <a href={href(lang, "/couverture/")} aria-current={isFr("/couverture") ? "page" : undefined}>{t.nav.attack}</a>
+        <a href={href(lang, "/sous-attaque/")} aria-current={isFr("/sous-attaque") ? "page" : undefined}>{t.nav.attacked}</a>
         <a href={href(lang, "/#posture")}>{t.nav.posture}</a>
         <a href={href(lang, "/#whoami")}>{t.nav.whoami}</a>
         <a href="https://github.com/dispendieux" rel="noopener noreferrer">github ↗</a>
