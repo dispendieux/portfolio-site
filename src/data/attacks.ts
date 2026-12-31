@@ -59,6 +59,9 @@ export async function getAttacks(): Promise<Attacks> {
     if (!res.ok) return DEMO;
     const d = await res.json();
     if (d && Array.isArray(d.countries) && Array.isArray(d.types) && Array.isArray(d.timeline)) {
+      // Pendant la montée en charge (pas encore de jour assez ancien pour le différé),
+      // le vrai fichier est vide : on montre la démo plutôt qu'une page à zéro.
+      if (d.types.length === 0 && d.countries.length === 0) return DEMO;
       return { demo: false, ...d } as Attacks;
     }
     return DEMO;
