@@ -1,0 +1,144 @@
+---
+import { getAttacks, countryName } from "../data/attacks";
+import type { Lang } from "../i18n";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const a = await getAttacks();
+
+const nf = (n: number) => n.toLocaleString(lang === "en" ? "en-US" : "fr-FR");
+const perDay = Math.round(a.total / Math.max(a.window_days, 1));
+const maxCountry = Math.max(...a.countries.map((c) => c.count), 1);
+const maxDay = Math.max(...a.timeline.map((d) => d.count), 1);
+const cname = (cc: string) => countryName[cc]?.[lang] ?? cc;
+const topType = a.types[0]?.key;
+
+// Frise en SVG (aucun JavaScript) : géométrie en attributs, couleur en classe.
+const W = 720, H = 170, PAD_B = 26, PAD_T = 10;
+const n = a.timeline.length;
+const slot = W / n;
+const barW = slot * 0.62;
+const bars = a.timeline.map((d, i) => {
+  const h = ((H - PAD_B - PAD_T) * d.count) / maxDay;
+  return { x: i * slot + (slot - barW) / 2, y: H - PAD_B - h, w: barW, h, d, peak: d.count === maxDay };
+});
+const tickDates = [a.timeline[0], a.timeline[Math.floor(n / 2)], a.timeline[n - 1]];
+const fmtDay = (iso: string) =>
+  new Date(iso + "T00:00:00Z").toLocaleDateString(lang === "en" ? "en-US" : "fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+
+const TYPE: Record<string, { fr: [string, string]; en: [string, string] }> = {
+  ssh_bruteforce: { fr: ["Brute-force SSH", "Essayer des milliers de mots de passe sur la connexion SSH pour entrer. Bloqué : SSH n'accepte que ma clé, et fail2ban bannit après quelques essais."], en: ["SSH brute-force", "Trying thousands of passwords against the SSH login to get in. Blocked: SSH only accepts my key, and fail2ban bans after a few tries."] },
+  web_probe: { fr: ["Sondes web", "Requêtes vers des adresses connues de failles (/wp-login, /.env, /admin…) pour trouver une appli mal configurée."], en: ["Web probes", "Requests to well-known vulnerable paths (/wp-login, /.env, /admin…) looking for a misconfigured app."] },
+  scanner: { fr: ["Scanners de ports", "Balayage automatique des ports ouverts pour cartographier le serveur avant une attaque ciblée."], en: ["Port scanners", "Automated sweeps of open ports to map the server before a targeted attack."] },
+  exploit_attempt: { fr: ["Tentatives d'exploit", "Envoi de charges connues (injections, traversée de chemin…) pour exploiter une faille précise."], en: ["Exploit attempts", "Sending known payloads (injections, path traversal…) to exploit a specific flaw."] },
+  auth_spray: { fr: ["Password spraying", "Un même mot de passe très courant testé sur beaucoup de comptes, pour passer sous les seuils de blocage."], en: ["Password spraying", "One very common password tried across many accounts, to slip under lockout thresholds."] },
+  bot: { fr: ["Bots divers", "Trafic automatisé non classé : crawlers agressifs, réutilisation d'identifiants volés, etc."], en: ["Misc bots", "Unclassified automated traffic: aggressive crawlers, credential stuffing, and so on."] },
+};
+const typeLabel = (k: string) => TYPE[k]?.[lang]?.[0] ?? k;
+const typeExpl = (k: string) => TYPE[k]?.[lang]?.[1] ?? "";
+
+const T = {
+  fr: {
+    cmd: "wazuh --report attacks --delayed --anonymized",
+    h: "Mon serveur sous attaque",
+    lead: "Le serveur qui vous sert cette page est exposé sur Internet, et attaqué en continu. Voici ce qu'il a encaissé — et bloqué. Données volontairement différées et anonymisées : agrégats seulement, aucune adresse, rien sur mes détections.",
+    demo: "Données de démonstration — serveur injoignable au build.",
+    k_total: "attaques bloquées", k_window: `sur ${a.window_days} jours`,
+    k_day: "par jour en moyenne", k_countries: "pays sources",
+    k_top: "type n°1",
+    cntH: "D'où viennent-elles", cntLead: "Top des pays d'origine, par nombre d'événements. Géolocalisation au pays : je ne publie jamais d'adresse.",
+    typH: "Ce qu'elles cherchent", typLead: "Les familles d'attaques reçues, et pourquoi chacune échoue ici.",
+    timH: "Dans le temps", timLead: `Événements bloqués par jour sur la fenêtre (différé de ${a.delay_days} jours).`,
+    timSr: "Graphique : nombre d'attaques bloquées par jour.",
+    meanH: "Ce que ça veut dire", mean: ["Rien d'alarmant : tout serveur public reçoit ce bruit de fond en permanence. Ce qui compte, c'est que", "rien ne passe", ". Chaque chiffre ici est une tentative que le serveur a refusée toute seule — clé SSH obligatoire, bannissement automatique, en-têtes stricts, et un SIEM (Wazuh) qui journalise tout."],
+    privH: "Pourquoi « différé et anonymisé »", priv: ["Publier des attaques en direct, avec les IP et le détail de mes défenses, aiderait surtout les attaquants. Alors : agrégats uniquement, géoloc au pays, données arrêtées il y a quelques jours, et aucune information sur ce que je détecte réellement."],
+    back: "← accueil",
+  },
+  en: {
+    cmd: "wazuh --report attacks --delayed --anonymized",
+    h: "My server under attack",
+    lead: "The server delivering this page is exposed to the internet, and attacked non-stop. Here is what it took — and blocked. Deliberately delayed and anonymized: aggregates only, no address, nothing about my detections.",
+    demo: "Demo data — server unreachable at build time.",
+    k_total: "attacks blocked", k_window: `over ${a.window_days} days`,
+    k_day: "per day on average", k_countries: "source countries",
+    k_top: "top type",
+    cntH: "Where they come from", cntLead: "Top countries of origin, by event count. Country-level geolocation only: I never publish an address.",
+    typH: "What they are after", typLead: "The attack families received, and why each one fails here.",
+    timH: "Over time", timLead: `Blocked events per day over the window (delayed by ${a.delay_days} days).`,
+    timSr: "Chart: number of attacks blocked per day.",
+    meanH: "What this means", mean: ["Nothing alarming: every public server gets this background noise all the time. What matters is that", "nothing gets through", ". Every number here is an attempt the server refused on its own — mandatory SSH key, automatic bans, strict headers, and a SIEM (Wazuh) logging everything."],
+    privH: "Why \u201cdelayed and anonymized\u201d", priv: ["Publishing attacks live, with IPs and the details of my defenses, would mostly help attackers. So: aggregates only, country-level geo, data stopped a few days ago, and nothing about what I actually detect."],
+    back: "← home",
+  },
+}[lang];
+---
+<section class="case wide attackpage" aria-labelledby="t-atk">
+  <p class="cmd">{T.cmd}</p>
+  <h1 id="t-atk">{T.h}</h1>
+  <p class="lead">{T.lead}</p>
+  {a.demo && <p class="demo-note">⚠ {T.demo}</p>}
+
+  <div class="kpis">
+    <div class="kpi kpi-hero">
+      <b>{nf(a.total)}</b>
+      <span>{T.k_total}</span>
+      <small>{T.k_window}</small>
+    </div>
+    <div class="kpi"><b>{nf(perDay)}</b><span>{T.k_day}</span></div>
+    <div class="kpi"><b>{a.countries.length}+</b><span>{T.k_countries}</span></div>
+    <div class="kpi"><b class="hl">{typeLabel(topType)}</b><span>{T.k_top}</span></div>
+  </div>
+
+  <h2 class="sec">{T.cntH}</h2>
+  <p class="lead sm">{T.cntLead}</p>
+  <ol class="bars" aria-label={T.cntH}>
+    {a.countries.map((c) => (
+      <li class="bar-row">
+        <span class="bar-cc">{c.cc}</span>
+        <span class="bar-name">{cname(c.cc)}</span>
+        <svg class="bar" preserveAspectRatio="none" aria-hidden="true">
+          <rect class="bar-fill" x="0" y="0" height="100%" rx="4" width={`${Math.max((c.count / maxCountry) * 100, 2)}%`} />
+        </svg>
+        <span class="bar-val">{nf(c.count)}</span>
+      </li>
+    ))}
+  </ol>
+
+  <h2 class="sec">{T.typH}</h2>
+  <p class="lead sm">{T.typLead}</p>
+  <div class="typegrid">
+    {a.types.map((ty) => (
+      <div class="typecard">
+        <div class="typecard-top">
+          <h3>{typeLabel(ty.key)}</h3>
+          <b>{nf(ty.count)}</b>
+        </div>
+        <p>{typeExpl(ty.key)}</p>
+      </div>
+    ))}
+  </div>
+
+  <h2 class="sec">{T.timH}</h2>
+  <p class="lead sm">{T.timLead}</p>
+  <div class="chart">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={T.timSr} class="chart-svg">
+      <line class="axis" x1="0" y1={H - PAD_B} x2={W} y2={H - PAD_B} />
+      {bars.map((b) => <rect class={`chart-bar${b.peak ? " peak" : ""}`} x={b.x} y={b.y} width={b.w} height={b.h} rx="2" />)}
+      {tickDates.map((d, i) => (
+        <text class="chart-tick" x={i === 0 ? 0 : i === 1 ? W / 2 : W} y={H - 8} text-anchor={i === 0 ? "start" : i === 1 ? "middle" : "end"}>{fmtDay(d.date)}</text>
+      ))}
+    </svg>
+  </div>
+
+  <div class="notegrid">
+    <div class="note">
+      <h2 class="sec">{T.meanH}</h2>
+      <p>{T.mean[0]} <b class="ok">{T.mean[1]}</b>{T.mean[2]}</p>
+    </div>
+    <div class="note note-priv">
+      <h2 class="sec">{T.privH}</h2>
+      <p>{T.priv[0]}</p>
+    </div>
+  </div>
+
+  <p class="back"><a href={lang === "en" ? "/en/" : "/"}>{T.back}</a></p>
+</section>

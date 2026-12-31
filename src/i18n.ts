@@ -3,7 +3,7 @@ export type Lang = "fr" | "en";
 
 export const ui = {
   fr: {
-    nav: { projects: "projets", reports: "rapports", attack: "att&ck", posture: "posture", whoami: "whoami" },
+    nav: { projects: "projets", reports: "rapports", attack: "att&ck", attacked: "sous attaque", posture: "posture", whoami: "whoami" },
     switchLabel: "EN",
     switchTitle: "Read in English",
     status: { live: "en ligne", wip: "en cours" },
@@ -35,7 +35,7 @@ export const ui = {
     homelab: "le homelab SOC",
   },
   en: {
-    nav: { projects: "projects", reports: "reports", attack: "att&ck", posture: "posture", whoami: "whoami" },
+    nav: { projects: "projects", reports: "reports", attack: "att&ck", attacked: "under attack", posture: "posture", whoami: "whoami" },
     switchLabel: "FR",
     switchTitle: "Lire en français",
     status: { live: "live", wip: "in progress" },
@@ -67,7 +67,7 @@ export const ui = {
 } as const;
 
 // Une même page dans les deux langues : /projets/x/ <-> /en/projects/x/
-const segs: [string, string][] = [["/projets/", "/projects/"], ["/rapports/", "/reports/"], ["/couverture/", "/coverage/"]];
+const segs: [string, string][] = [["/projets/", "/projects/"], ["/rapports/", "/reports/"], ["/couverture/", "/coverage/"], ["/sous-attaque/", "/under-attack/"]];
 
 export function toLang(path: string, lang: Lang): string {
   let p = path.replace(/^\/en(?=\/|$)/, "") || "/";

@@ -219,3 +219,104 @@ nav a.lang:hover { color: var(--bg); text-decoration: none; box-shadow: 0 0 16px
 .tile.warn b { color: var(--amber); text-shadow: none; }
 .tile.cis b { white-space: nowrap; font-size: clamp(1.3rem, 2.6vw, 1.8rem); }
 .tile small { color: var(--dim); font-size: .72rem; line-height: 1.4; opacity: .85; }
+
+/* ======================================================================
+   Finition haut de gamme (option « Premium SOC / terminal »)
+   ====================================================================== */
+/* Profondeur : halos discrets derrière le contenu (purement décoratif) */
+body {
+  background:
+    radial-gradient(130% 80% at 50% -12%, rgba(0, 229, 255, .06), transparent 58%),
+    radial-gradient(90% 60% at 100% 0%, rgba(0, 255, 156, .045), transparent 55%),
+    radial-gradient(70% 50% at 0% 10%, rgba(255, 43, 214, .03), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+/* Les ancres ne passent plus sous l'en-tête collant */
+[id] { scroll-margin-top: 84px; }
+h2, h3 { letter-spacing: -.015em; }
+.cmd { opacity: .95; }
+nav a[aria-current="page"] { position: relative; }
+nav a[aria-current="page"]::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px;
+  background: linear-gradient(90deg, var(--green), var(--cyan)); border-radius: 2px;
+}
+.card { border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03); }
+.card:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 22px 60px -22px rgba(0, 229, 255, .4); }
+.btn { border-radius: 12px; letter-spacing: .01em; }
+.hero figure img { border-radius: 18px; }
+.morelink { margin-top: 18px; font-family: var(--mono); font-size: .95rem; }
+
+/* ======================================================================
+   Page « Mon serveur sous attaque »
+   ====================================================================== */
+.attackpage { max-width: 1000px; margin-left: auto; margin-right: auto; }
+.attackpage .sec { margin-top: 48px; }
+.lead.sm { font-size: .96rem; margin-bottom: 18px; max-width: 70ch; }
+.demo-note {
+  font-family: var(--mono); color: var(--amber); font-size: .84rem;
+  border: 1px solid rgba(255, 209, 102, .35); background: rgba(255, 209, 102, .07);
+  border-radius: 8px; padding: 8px 13px; display: inline-block; margin: 0 0 8px;
+}
+
+/* KPIs */
+.kpis { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 14px; margin: 10px 0 8px; }
+.kpi {
+  display: flex; flex-direction: column; gap: 3px; padding: 22px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: linear-gradient(180deg, rgba(13, 20, 38, .75), rgba(7, 11, 20, .75));
+}
+.kpi b { font-family: var(--mono); font-weight: 700; font-size: clamp(1.4rem, 3vw, 2rem); color: var(--ink); line-height: 1.1; }
+.kpi span { color: var(--dim); font-family: var(--mono); font-size: .76rem; letter-spacing: .09em; text-transform: uppercase; }
+.kpi small { color: var(--dim); font-size: .76rem; }
+.kpi .hl { color: var(--cyan); font-size: clamp(1rem, 2.2vw, 1.25rem); }
+.kpi-hero { grid-row: span 1; border-color: rgba(255, 59, 92, .35); background: linear-gradient(180deg, rgba(255, 59, 92, .08), rgba(7, 11, 20, .75)); }
+.kpi-hero b { font-size: clamp(2.2rem, 6vw, 3.4rem); color: var(--red); text-shadow: 0 0 26px rgba(255, 59, 92, .4); }
+
+/* Barres pays (SVG : largeur en attribut, compatible CSP sans style inline) */
+.bars { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 11px; }
+.bar-row { display: grid; grid-template-columns: 2.4em 9.5em 1fr 5.2em; align-items: center; gap: 13px; }
+.bar-cc { font-family: var(--mono); font-weight: 700; color: var(--cyan); font-size: .78rem; border: 1px solid var(--line); border-radius: 6px; padding: 4px 0; text-align: center; }
+.bar-name { color: var(--ink); font-size: .93rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { display: block; width: 100%; height: 20px; background: rgba(255, 255, 255, .045); border-radius: 5px; }
+.bar-fill { fill: var(--cyan); }
+.bar-row:nth-child(1) .bar-fill { fill: var(--red); }
+.bar-row:nth-child(2) .bar-fill { fill: var(--amber); }
+.bar-row:nth-child(3) .bar-fill { fill: var(--magenta); }
+.bar-val { font-family: var(--mono); text-align: right; color: var(--dim); font-size: .85rem; }
+
+/* Cartes type d'attaque */
+.typegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.typecard {
+  display: flex; flex-direction: column; gap: 9px; padding: 20px;
+  border: 1px solid var(--line); border-radius: 13px; background: var(--panel);
+  transition: border-color .2s, transform .2s, box-shadow .2s;
+}
+.typecard:hover { border-color: rgba(0, 229, 255, .45); transform: translateY(-2px); box-shadow: 0 16px 44px -22px rgba(0, 229, 255, .4); }
+.typecard-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.typecard h3 { margin: 0; font-family: var(--mono); font-size: 1rem; color: var(--cyan); }
+.typecard-top b { font-family: var(--mono); color: var(--amber); font-size: 1.05rem; white-space: nowrap; }
+.typecard p { margin: 0; color: var(--dim); font-size: .9rem; line-height: 1.55; }
+
+/* Frise temporelle */
+.chart { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); padding: 20px 22px; }
+.chart-svg { width: 100%; height: auto; display: block; }
+.chart-bar { fill: var(--cyan); opacity: .8; }
+.chart-bar.peak { fill: var(--amber); opacity: 1; }
+.axis { stroke: var(--line); stroke-width: 1; }
+.chart-tick { fill: var(--dim); font-family: var(--mono); font-size: 12px; }
+
+/* Encadrés d'explication */
+.notegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+.note { border: 1px solid var(--line); border-radius: 13px; padding: 22px; background: var(--panel); }
+.note h2.sec { margin-top: 0; }
+.note p { margin: 0; color: var(--dim); line-height: 1.65; }
+.note-priv { border-color: rgba(0, 255, 156, .25); background: linear-gradient(180deg, rgba(0, 255, 156, .045), transparent); }
+.back { margin-top: 44px; font-family: var(--mono); }
+
+@media (max-width: 760px) {
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .notegrid { grid-template-columns: 1fr; }
+  .bar-row { grid-template-columns: 2.4em 1fr 4.6em; gap: 10px; }
+  .bar-name { display: none; }
+}
